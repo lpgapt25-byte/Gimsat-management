@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GIMSAT Attendance</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+.wrap{max-width:1200px;margin:auto;padding:16px}
+.card{background:#fff;padding:18px;border-radius:12px;margin:16px 0;box-shadow:0 2px 10px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.grid label{display:block;font-weight:600;margin-bottom:6px}
+.grid input,.grid select,.search{width:100%;padding:11px;border:1px solid #ccc;border-radius:7px;box-sizing:border-box}
+.tablewrap{overflow-x:auto}
+table{width:100%;min-width:650px;border-collapse:collapse}
+th,td{padding:11px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#183b56;color:white}
+.btn{padding:10px 15px;border:0;border-radius:7px;background:#183b56;color:white;margin:5px}
+.secondary{background:#687989}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.stat{background:#edf3f8;padding:14px;border-radius:9px}
+.stat strong{display:block;font-size:22px;margin-top:5px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media print{header,.noprint{display:none!important}}
+</style>
+</head>
+<body style="display:none">
+<header class="topbar">
+  <div><h1>LP GIMSAT COLLEGE</h1><p>Attendance Management</p></div>
+</header>
+
+<main class="wrap">
+<p><a href="./dashboard.html">← Back to Dashboard</a></p>
+
+<section class="card noprint">
+  <h2>Take Attendance</h2>
+  <div class="grid">
+    <div><label for="attDate">Date</label><input type="date" id="attDate"></div>
+    <div><label for="courseFilter">Course</label><select id="courseFilter"><option value="">All Courses</option></select></div>
+    <div><label for="batchFilter">Batch</label><select id="batchFilter"><option value="">All Batches</option></select></div>
+  </div>
+  <p id="loadMessage">Loading students...</p>
+</section>
+
+<section class="card">
+  <div class="stats">
+    <div class="stat">Total<strong id="totalCount">0</strong></div>
+    <div class="stat">Present<strong id="presentCount">0</strong></div>
+    <div class="stat">Absent<strong id="absentCount">0</strong></div>
+    <div class="stat">Leave<strong id="leaveCount">0</strong></div>
+  </div>
+  <p><input id="studentSearch" class="search" placeholder="Search name or admission number"></p>
+  <div class="noprint">
+    <button class="btn secondary" id="allPresentBtn" type="button">Mark All Present</button>
+    <button class="btn secondary" id="allAbsentBtn" type="button">Mark All Absent</button>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Admission No.</th><th>Student Name</th><th>Course</th><th>Batch</th><th>Status</th></tr></thead>
+      <tbody id="attendanceBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+    </table>
+  </div>
+  <div class="noprint">
+    <button class="btn" id="saveAttendanceBtn" type="button">Save Attendance</button>
+    <button class="btn secondary" id="printBtn" type="button">Print</button>
+  </div>
+  <p id="statusMessage"></p>
+</section>
+
+<section class="card noprint">
+  <h2>Attendance Report</h2>
+  <div class="grid">
+    <div><label for="reportDate">Report Date</label><input type="date" id="reportDate"></div>
+    <div><label for="reportCourse">Course</label><select id="reportCourse"><option value="">All Courses</option></select></div>
+    <div><label for="reportBatch">Batch</label><select id="reportBatch"><option value="">All Batches</option></select></div>
+  </div>
+  <button class="btn" id="viewReportBtn" type="button">View Report</button>
+  <button class="btn secondary" id="printReportBtn" type="button">Print Report</button>
+  <p id="reportSummary"></p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Admission No.</th><th>Student Name</th><th>Course</th><th>Batch</th><th>Status</th></tr></thead>
+      <tbody id="reportBody"><tr><td colspan="5">Select date and view report.</td></tr></tbody>
+    </table>
+  </div>
+</section>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+  collection,getDocs,doc,setDoc,serverTimestamp,query,where
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $ = id => document.getElementById(id);
+
+let students = [];
+let attendanceMap = new Map();
+let currentUser = null;
+
+const now = new Date();
+const todayStr = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$("attDate").value = todayStr;
+$("reportDate").value = todayStr;
+
+function fillSelect(el, values, label) {
+  el.innerHTML = "";
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = label;
+  el.append(first);
+
+  [...new Set(values.filter(v => typeof v === "string" && v.trim()))]
+    .sort((a,b) => a.localeCompare(b))
+    .forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      el.append(option);
+    });
+}
+
+function filtered() {
+  const course = $("courseFilter").value;
+  const batch = $("batchFilter").value;
+  const term = $("studentSearch").value.trim().toLowerCase();
+
+  return students.filter(s =>
+    (!course || s.course === course) &&
+    (!batch || s.batch === batch) &&
+    [s.studentName,s.admissionNo,s.course,s.batch]
+      .some(v => String(v || "").toLowerCase().includes(term))
+  );
+}
+
+function stats() {
+  const list = filtered();
+  let present = 0, absent = 0, leave = 0;
+
+  list.forEach(s => {
+    const status = attendanceMap.get(s.id) || "Present";
+    if (status === "Present") present++;
+    else if (status === "Absent") absent++;
+    else if (status === "Leave") leave++;
+  });
+
+  $("totalCount").textContent = list.length;
+  $("presentCount").textContent = present;
+  $("absentCount").textContent = absent;
+  $("leaveCount").textContent = leave;
+}
+
+function render() {
+  const body = $("attendanceBody");
+  body.innerHTML = "";
+  const list = filtered();
+
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="5">No students found.</td></tr>';
+    stats();
+    return;
+  }
+
+  list.forEach(s => {
+    const tr = document.createElement("tr");
+    [s.admissionNo,s.studentName,s.course,s.batch].forEach(value => {
+      const td = document.createElement("td");
+      td.textContent = value || "";
+      tr.append(td);
+    });
+
+    const statusCell = document.createElement("td");
+    const select = document.createElement("select");
+
+    ["Present","Absent","Leave"].forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      select.append(option);
+    });
+
+    select.value = attendanceMap.get(s.id) || "Present";
+    select.addEventListener("change", () => {
+      attendanceMap.set(s.id, select.value);
+      stats();
+    });
+
+    statusCell.append(select);
+    tr.append(statusCell);
+    body.append(tr);
+  });
+
+  stats();
+}
+
+async function loadDate() {
+  attendanceMap = new Map();
+  const selectedDate = $("attDate").value;
+
+  if (!selectedDate) {
+    render();
+    return;
+  }
+
+  const snapshot = await getDocs(
+    query(collection(db,"attendance"),where("date","==",selectedDate))
+  );
+
+  snapshot.forEach(item => {
+    const data = item.data();
+    attendanceMap.set(data.studentId,data.status);
+  });
+
+  render();
+  $("statusMessage").textContent = "Attendance loaded for " + selectedDate;
+}
+
+async function loadStudents() {
+  const snapshot = await getDocs(collection(db,"students"));
+
+  students = snapshot.docs.map(item => ({
+    id:item.id,
+    ...item.data()
+  })).sort((a,b) =>
+    (a.studentName || "").localeCompare(b.studentName || "")
+  );
+
+  // Standard course list + any additional course names already used in student records.
+  const courseOptions = [
+    "AHM",
+    "HM",
+    "BBA Retail",
+    "BSc Hospitality and Hotel Management",
+    "BSc Hospitality Management",
+    "Logistics and Supply Chain Management",
+    "Hospital Administration",
+    ...students.map(s => s.course)
+  ];
+
+  // Standard batch list + any additional batch names already used in student records.
+  const batchOptions = [
+    "BBA 2024-2027",
+    "BBA 2025-2028",
+    "BBA 2026-2029",
+    "BSc 2024-2027",
+    "BSc 2025-2028",
+    "BSc 2026-2029",
+    "AHM MAY 2026",
+    "HM MAY 2026",
+    "AHM JULY 2026",
+    "HM JULY 2026",
+    "LSM JULY 2026",
+    "HADM 2026",
+    ...students.map(s => s.batch)
+  ];
+
+  fillSelect($("courseFilter"),courseOptions,"All Courses");
+  fillSelect($("batchFilter"),batchOptions,"All Batches");
+  fillSelect($("reportCourse"),courseOptions,"All Courses");
+  fillSelect($("reportBatch"),batchOptions,"All Batches");
+
+  $("loadMessage").textContent = students.length + " students loaded.";
+  await loadDate();
+}
+
+$("courseFilter").addEventListener("change",render);
+$("batchFilter").addEventListener("change",render);
+$("studentSearch").addEventListener("input",render);
+$("attDate").addEventListener("change",async () => {
+  try { await loadDate(); }
+  catch (error) { $("statusMessage").textContent = "Unable to load attendance: " + error.message; }
+});
+
+$("allPresentBtn").addEventListener("click",() => {
+  filtered().forEach(s => attendanceMap.set(s.id,"Present"));
+  render();
+});
+
+$("allAbsentBtn").addEventListener("click",() => {
+  filtered().forEach(s => attendanceMap.set(s.id,"Absent"));
+  render();
+});
+
+$("saveAttendanceBtn").addEventListener("click",async () => {
+  if (!currentUser || currentUser.uid !== ADMIN_UID) {
+    alert("Admin authentication required.");
+    return;
+  }
+
+  const list = filtered();
+  const date = $("attDate").value;
+  const button = $("saveAttendanceBtn");
+
+  if (!date || !list.length) {
+    alert("Select date and students.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  try {
+    for (const student of list) {
+      const status = attendanceMap.get(student.id) || "Present";
+      await setDoc(
+        doc(db,"attendance",date + "_" + student.id),
+        {
+          date,
+          studentId:student.id,
+          admissionNo:student.admissionNo || "",
+          studentName:student.studentName || "",
+          course:student.course || "",
+          batch:student.batch || "",
+          status,
+          updatedAt:serverTimestamp(),
+          updatedBy:currentUser.uid
+        },
+        {merge:true}
+      );
+    }
+
+    $("statusMessage").textContent = "Attendance saved for " + list.length + " students.";
+    await loadDate();
+  } catch (error) {
+    $("statusMessage").textContent = "Save failed: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save Attendance";
+  }
+});
+
+async function report() {
+  const date = $("reportDate").value;
+  const course = $("reportCourse").value;
+  const batch = $("reportBatch").value;
+
+  if (!date) return;
+
+  const snapshot = await getDocs(
+    query(collection(db,"attendance"),where("date","==",date))
+  );
+
+  const rows = snapshot.docs.map(item => item.data()).filter(item =>
+    (!course || item.course === course) &&
+    (!batch || item.batch === batch)
+  );
+
+  const body = $("reportBody");
+  body.innerHTML = "";
+
+  rows.sort((a,b) =>
+    (a.studentName || "").localeCompare(b.studentName || "")
+  ).forEach(item => {
+    const tr = document.createElement("tr");
+    [item.admissionNo,item.studentName,item.course,item.batch,item.status]
+      .forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value || "";
+        tr.append(td);
+      });
+    body.append(tr);
+  });
+
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="5">No attendance records found.</td></tr>';
+  }
+
+  $("reportSummary").textContent =
+    date + " | Total: " + rows.length +
+    " | Present: " + rows.filter(x => x.status === "Present").length +
+    " | Absent: " + rows.filter(x => x.status === "Absent").length +
+    " | Leave: " + rows.filter(x => x.status === "Leave").length;
+}
+
+$("viewReportBtn").addEventListener("click",async () => {
+  try { await report(); }
+  catch (error) { $("reportSummary").textContent = "Report error: " + error.message; }
+});
+
+$("printBtn").addEventListener("click",() => window.print());
+$("printReportBtn").addEventListener("click",() => window.print());
+
+onAuthStateChanged(auth,async user => {
+  if (!user) {
+    location.replace("./login.html");
+    return;
+  }
+
+  if (user.uid !== ADMIN_UID) {
+    await signOut(auth);
+    location.replace("./login.html");
+    return;
+  }
+
+  currentUser = user;
+  document.body.style.display = "";
+
+  try {
+    await loadStudents();
+    await report();
+  } catch (error) {
+    $("loadMessage").textContent = "Unable to load: " + error.message;
+  }
+});
+</script>
+</body>
+</html>
