@@ -1,0 +1,955 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIMSAT Student Management</title>
+<link rel="stylesheet" href="../style.css">
+
+<style>
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.form-group textarea {
+    min-height: 80px;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}
+
+.search-box {
+    width: 100%;
+    padding: 12px;
+    margin: 15px 0;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.student-table {
+    width: 100%;
+    min-width: 1000px;
+    border-collapse: collapse;
+}
+
+.student-table th,
+.student-table td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+
+.student-table th {
+    background: #183b56;
+    color: white;
+}
+
+.action-btn {
+    border: none;
+    padding: 8px 11px;
+    border-radius: 5px;
+    color: white;
+    margin: 3px;
+    cursor: pointer;
+}
+
+.edit-btn { background: #1976d2; }
+.view-btn { background: #18864b; }
+.delete-btn { background: #d93025; }
+.print-btn { background: #555; }
+.cancel-btn { background: #777; }
+
+#statusMessage {
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+#studentModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 9999;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.modal-content {
+    background: white;
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 22px;
+    border-radius: 10px;
+}
+
+.profile-row {
+    padding: 10px 0;
+    border-bottom: 1px solid #ddd;
+    overflow-wrap: anywhere;
+}
+
+.modal-actions {
+    margin-top: 20px;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+</style>
+</head>
+
+<body style="display:none;">
+
+<header class="topbar">
+    <div>
+        <h1>LP GIMSAT COLLEGE</h1>
+        <p>Student Management System</p>
+    </div>
+</header>
+
+<main>
+
+<p>
+<a href="../dashboard.html">← Back to Dashboard</a>
+</p>
+
+<div class="welcome">
+    <h2>Student Registration</h2>
+    <p>Add and Manage Student Details</p>
+</div>
+
+<section class="panel">
+
+<h2 id="formTitle">Admission Form</h2>
+
+<form id="studentForm">
+
+<div class="form-grid">
+
+<div class="form-group">
+<label for="admissionNo">Admission Number *</label>
+<input type="text" id="admissionNo"
+placeholder="Enter Admission Number" required>
+</div>
+
+<div class="form-group">
+<label for="studentName">Student Name *</label>
+<input type="text" id="studentName"
+placeholder="Enter Student Name" required>
+</div>
+
+<div class="form-group">
+<label for="course">Course *</label>
+<select id="course" required>
+<option value="">Select Course</option>
+<option value="AHM">AHM</option>
+<option value="HM">HM</option>
+<option value="BBA Retail">BBA Retail</option>
+<option value="BSc Hospitality and Hotel Management">BSc Hospitality and Hotel Management</option>
+<option value="Aviation">Aviation</option>
+<option value="Logistics and Supply Chain Management">Logistics and Supply Chain Management</option>
+<option value="Hospital Administration">Hospital Administration</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="batch">Batch *</label>
+<input type="text" id="batch"
+placeholder="Example: May 2026" required>
+</div>
+
+<div class="form-group">
+<label for="phone">Phone Number *</label>
+<input type="tel" id="phone"
+placeholder="Enter Phone Number" required>
+</div>
+
+<div class="form-group">
+<label for="admissionDate">Admission Date *</label>
+<input type="date" id="admissionDate" required>
+</div>
+
+<div class="form-group">
+<label for="academicYearStartDate">Academic Year Start Date *</label>
+<input type="date" id="academicYearStartDate" required>
+</div>
+
+<div class="form-group full-width">
+<label for="address">Address</label>
+<textarea id="address"
+placeholder="Enter Address"></textarea>
+</div>
+
+<div class="form-group full-width">
+<button type="submit" id="saveBtn">
+Save Student
+</button>
+
+<button type="button" id="cancelEditBtn"
+class="action-btn cancel-btn"
+style="display:none;">
+Cancel Edit
+</button>
+</div>
+
+</div>
+</form>
+
+<p id="statusMessage"></p>
+
+</section>
+
+<section class="panel">
+
+<h2>Student Records</h2>
+
+<input type="text" id="studentSearch"
+class="search-box"
+placeholder="Search by Name, Admission Number, Course, Batch or Phone">
+
+<p id="studentCount">Loading Students...</p>
+
+<div class="table-wrapper">
+
+<table class="student-table">
+
+<thead>
+<tr>
+<th>Admission No.</th>
+<th>Student Name</th>
+<th>Course</th>
+<th>Batch</th>
+<th>Phone</th>
+<th>Admission Date</th>
+<th>Academic Year Start Date</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="studentTableBody">
+<tr>
+<td colspan="8">Loading...</td>
+</tr>
+</tbody>
+
+</table>
+
+</div>
+</section>
+
+</main>
+
+<div id="studentModal">
+<div class="modal-content">
+
+<h2>Student Profile</h2>
+
+<div id="profileDetails"></div>
+
+<div class="modal-actions">
+<button type="button" id="modalPrintBtn"
+class="action-btn print-btn">Print Profile</button>
+
+<button type="button" id="closeModalBtn"
+class="action-btn cancel-btn">Close</button>
+</div>
+
+</div>
+</div>
+
+<script type="module">
+
+import { auth, db } from "../firebase.js";
+
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+    collection,
+    addDoc,
+    getDocs,
+    deleteDoc,
+    updateDoc,
+    doc,
+    query,
+    where,
+    limit
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+
+const studentForm = document.getElementById("studentForm");
+const studentTableBody = document.getElementById("studentTableBody");
+const studentSearch = document.getElementById("studentSearch");
+const studentCount = document.getElementById("studentCount");
+const statusMessage = document.getElementById("statusMessage");
+const saveBtn = document.getElementById("saveBtn");
+const formTitle = document.getElementById("formTitle");
+const cancelEditBtn = document.getElementById("cancelEditBtn");
+const studentModal = document.getElementById("studentModal");
+const profileDetails = document.getElementById("profileDetails");
+
+let allStudents = [];
+let currentUser = null;
+let editingStudentId = null;
+let selectedProfile = null;
+
+
+// GET FORM DATA
+
+function getFormData() {
+
+    return {
+        admissionNo: document.getElementById("admissionNo").value.trim(),
+        studentName: document.getElementById("studentName").value.trim(),
+        course: document.getElementById("course").value,
+        batch: document.getElementById("batch").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        admissionDate: document.getElementById("admissionDate").value,
+        academicYearStartDate: document.getElementById("academicYearStartDate").value,
+        address: document.getElementById("address").value.trim()
+    };
+
+}
+
+
+// LOAD STUDENTS
+
+async function loadStudents() {
+
+    studentTableBody.innerHTML =
+        '<tr><td colspan="8">Loading...</td></tr>';
+
+    try {
+
+        const snapshot = await getDocs(
+            collection(db, "students")
+        );
+
+        allStudents = [];
+
+        snapshot.forEach((item) => {
+
+            allStudents.push({
+                id: item.id,
+                ...item.data()
+            });
+
+        });
+
+        filterStudents();
+
+    } catch (error) {
+
+        console.error(error);
+
+        studentTableBody.innerHTML =
+            '<tr><td colspan="8">Unable to load records.</td></tr>';
+
+        studentCount.textContent = "Loading failed.";
+
+        statusMessage.textContent =
+            "Load Error: " + error.message;
+
+    }
+
+}
+
+
+// FILTER STUDENTS
+
+function filterStudents() {
+
+    const searchText =
+        studentSearch.value.trim().toLowerCase();
+
+    const filteredStudents = allStudents.filter((student) => {
+
+        return [
+            student.admissionNo,
+            student.studentName,
+            student.course,
+            student.batch,
+            student.phone
+        ].some(value =>
+            String(value || "").toLowerCase().includes(searchText)
+        );
+
+    });
+
+    displayStudents(filteredStudents);
+
+}
+
+
+// DISPLAY STUDENTS
+
+function displayStudents(students) {
+
+    studentTableBody.innerHTML = "";
+
+    studentCount.textContent =
+        "Showing " + students.length +
+        " of " + allStudents.length + " Students";
+
+    if (students.length === 0) {
+
+        studentTableBody.innerHTML =
+            '<tr><td colspan="8">No Student Records Found.</td></tr>';
+
+        return;
+    }
+
+    students.forEach((student) => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            student.admissionNo || "",
+            student.studentName || "",
+            student.course || "",
+            student.batch || "",
+            student.phone || "",
+            student.admissionDate || "",
+            student.academicYearStartDate || "Not Set"
+        ];
+
+        values.forEach((value) => {
+
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+
+        });
+
+        const actionCell = document.createElement("td");
+
+        const editButton = document.createElement("button");
+        editButton.textContent = "Edit";
+        editButton.className = "action-btn edit-btn";
+        editButton.type = "button";
+
+        editButton.addEventListener("click", () => {
+            editStudent(student);
+        });
+
+        const viewButton = document.createElement("button");
+        viewButton.textContent = "View";
+        viewButton.className = "action-btn view-btn";
+        viewButton.type = "button";
+
+        viewButton.addEventListener("click", () => {
+            viewStudent(student);
+        });
+
+        const printButton = document.createElement("button");
+        printButton.textContent = "Print";
+        printButton.className = "action-btn print-btn";
+        printButton.type = "button";
+
+        printButton.addEventListener("click", () => {
+            printStudent(student);
+        });
+
+        const deleteButton = document.createElement("button");
+        deleteButton.textContent = "Delete";
+        deleteButton.className = "action-btn delete-btn";
+        deleteButton.type = "button";
+
+        deleteButton.addEventListener("click", () => {
+            deleteStudent(student.id, student.studentName);
+        });
+
+        actionCell.append(
+            editButton,
+            viewButton,
+            printButton,
+            deleteButton
+        );
+
+        row.appendChild(actionCell);
+        studentTableBody.appendChild(row);
+
+    });
+
+}
+
+
+// RESET FORM
+
+function resetStudentForm() {
+
+    studentForm.reset();
+
+    editingStudentId = null;
+
+    formTitle.textContent = "Admission Form";
+    saveBtn.textContent = "Save Student";
+
+    cancelEditBtn.style.display = "none";
+
+    statusMessage.textContent = "";
+
+}
+
+
+// EDIT STUDENT
+
+function editStudent(student) {
+
+    editingStudentId = student.id;
+
+    document.getElementById("admissionNo").value =
+        student.admissionNo || "";
+
+    document.getElementById("studentName").value =
+        student.studentName || "";
+
+    document.getElementById("course").value =
+        student.course || "";
+
+    document.getElementById("batch").value =
+        student.batch || "";
+
+    document.getElementById("phone").value =
+        student.phone || "";
+
+    document.getElementById("admissionDate").value =
+        student.admissionDate || "";
+
+    document.getElementById("academicYearStartDate").value =
+        student.academicYearStartDate || "";
+
+    document.getElementById("address").value =
+        student.address || "";
+
+    formTitle.textContent = "Edit Student Details";
+    saveBtn.textContent = "Update Student";
+
+    cancelEditBtn.style.display = "inline-block";
+
+    statusMessage.textContent =
+        "Editing: " + (student.studentName || "");
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+
+}
+
+
+// CANCEL EDIT
+
+cancelEditBtn.addEventListener("click", () => {
+
+    resetStudentForm();
+
+});
+
+
+// SAVE OR UPDATE STUDENT
+
+studentForm.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    statusMessage.textContent = "";
+
+    if (!currentUser || currentUser.uid !== ADMIN_UID) {
+
+        statusMessage.textContent =
+            "Admin authentication required.";
+
+        return;
+    }
+
+    const studentData = getFormData();
+
+    if (
+        !studentData.admissionNo ||
+        !studentData.studentName ||
+        !studentData.course ||
+        !studentData.batch ||
+        !studentData.phone ||
+        !studentData.admissionDate ||
+        !studentData.academicYearStartDate
+    ) {
+
+        statusMessage.textContent =
+            "Please fill all required fields.";
+
+        return;
+    }
+
+    saveBtn.disabled = true;
+    cancelEditBtn.disabled = true;
+
+    saveBtn.textContent = editingStudentId
+        ? "Updating..."
+        : "Saving...";
+
+    try {
+
+        const duplicateQuery = query(
+            collection(db, "students"),
+            where("admissionNo", "==", studentData.admissionNo),
+            limit(2)
+        );
+
+        const duplicateResult = await getDocs(duplicateQuery);
+
+        const duplicateExists = duplicateResult.docs.some(
+            item => item.id !== editingStudentId
+        );
+
+        if (duplicateExists) {
+
+            statusMessage.textContent =
+                "Admission Number already exists.";
+
+            return;
+        }
+
+        if (editingStudentId) {
+
+            await updateDoc(
+                doc(db, "students", editingStudentId),
+                studentData
+            );
+
+            statusMessage.textContent =
+                "Student Updated Successfully!";
+
+        } else {
+
+            await addDoc(
+                collection(db, "students"),
+                {
+                    ...studentData,
+                    createdAt: new Date().toISOString()
+                }
+            );
+
+            statusMessage.textContent =
+                "Student Saved Successfully!";
+
+        }
+
+        resetStudentForm();
+
+        await loadStudents();
+
+    } catch (error) {
+
+        console.error(error);
+
+        statusMessage.textContent =
+            "Operation Failed: " + error.message;
+
+    } finally {
+
+        saveBtn.disabled = false;
+        cancelEditBtn.disabled = false;
+
+        if (!editingStudentId) {
+            saveBtn.textContent = "Save Student";
+        }
+
+    }
+
+});
+
+
+// SEARCH STUDENTS
+
+studentSearch.addEventListener("input", () => {
+
+    filterStudents();
+
+});
+
+
+// DELETE STUDENT
+
+async function deleteStudent(studentId, studentName) {
+
+    if (!currentUser || currentUser.uid !== ADMIN_UID) {
+
+        statusMessage.textContent =
+            "Admin authentication required.";
+
+        return;
+    }
+
+    const confirmDelete = confirm(
+        "Are you sure you want to delete " +
+        studentName + "?"
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+
+        await deleteDoc(
+            doc(db, "students", studentId)
+        );
+
+        statusMessage.textContent =
+            "Student Deleted Successfully!";
+
+        if (editingStudentId === studentId) {
+            resetStudentForm();
+        }
+
+        await loadStudents();
+
+    } catch (error) {
+
+        console.error(error);
+
+        statusMessage.textContent =
+            "Delete Failed: " + error.message;
+
+    }
+
+}
+
+
+// VIEW STUDENT
+
+function viewStudent(student) {
+
+    selectedProfile = student;
+
+    profileDetails.innerHTML = "";
+
+    const fields = [
+        ["Admission Number", student.admissionNo],
+        ["Student Name", student.studentName],
+        ["Course", student.course],
+        ["Batch", student.batch],
+        ["Phone Number", student.phone],
+        ["Admission Date", student.admissionDate],
+        ["Academic Year Start Date", student.academicYearStartDate],
+        ["Address", student.address]
+    ];
+
+    fields.forEach(([label, value]) => {
+
+        const row = document.createElement("div");
+        row.className = "profile-row";
+
+        const strong = document.createElement("strong");
+        strong.textContent = label + ": ";
+
+        const span = document.createElement("span");
+        span.textContent = value || "Not Provided";
+
+        row.append(strong, span);
+
+        profileDetails.appendChild(row);
+
+    });
+
+    studentModal.style.display = "block";
+
+}
+
+
+// CLOSE MODAL
+
+document.getElementById("closeModalBtn")
+.addEventListener("click", () => {
+
+    studentModal.style.display = "none";
+
+});
+
+
+// ESCAPE HTML FOR PRINT
+
+function escapeHTML(value) {
+
+    return String(value || "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+
+}
+
+
+// PRINT STUDENT PROFILE
+
+function printStudent(student) {
+
+    const fields = [
+        ["Admission Number", student.admissionNo],
+        ["Student Name", student.studentName],
+        ["Course", student.course],
+        ["Batch", student.batch],
+        ["Phone Number", student.phone],
+        ["Admission Date", student.admissionDate],
+        ["Academic Year Start Date", student.academicYearStartDate],
+        ["Address", student.address]
+    ];
+
+    const rows = fields.map(([label, value]) => `
+        <tr>
+            <th>${escapeHTML(label)}</th>
+            <td>${escapeHTML(value || "Not Provided")}</td>
+        </tr>
+    `).join("");
+
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) {
+
+        alert("Please allow pop-ups to print the profile.");
+        return;
+
+    }
+
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Student Profile</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                    color: #222;
+                }
+                h1, h2 {
+                    text-align: center;
+                }
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 25px;
+                }
+                th, td {
+                    border: 1px solid #ccc;
+                    padding: 12px;
+                    text-align: left;
+                }
+                th {
+                    width: 35%;
+                    background: #eee;
+                }
+                .footer {
+                    margin-top: 35px;
+                    text-align: right;
+                }
+            </style>
+        </head>
+        <body>
+            <h1>LP GIMSAT COLLEGE</h1>
+            <h2>Student Profile</h2>
+            <table>${rows}</table>
+            <div class="footer">
+                <p>Authorized Signature</p>
+            </div>
+            <script>
+                window.onload = function() {
+                    window.print();
+                };
+            <\/script>
+        </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+
+}
+
+
+// PRINT FROM PROFILE MODAL
+
+document.getElementById("modalPrintBtn")
+.addEventListener("click", () => {
+
+    if (selectedProfile) {
+        printStudent(selectedProfile);
+    }
+
+});
+
+
+// CLOSE MODAL WHEN CLICKING OUTSIDE
+
+studentModal.addEventListener("click", (event) => {
+
+    if (event.target === studentModal) {
+        studentModal.style.display = "none";
+    }
+
+});
+
+
+// ADMIN AUTHENTICATION
+
+onAuthStateChanged(auth, async (user) => {
+
+    if (!user) {
+
+        window.location.replace("../login.html");
+        return;
+
+    }
+
+    if (user.uid !== ADMIN_UID) {
+
+        await signOut(auth);
+
+        window.location.replace("../login.html");
+        return;
+
+    }
+
+    currentUser = user;
+
+    document.body.style.display = "";
+
+    await loadStudents();
+
+});
+
+</script>
+
+</body>
+</html>
