@@ -1,0 +1,468 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIMSAT Fee Management</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+* { box-sizing: border-box; }
+body { font-family: Arial, sans-serif; background:#f4f6f9; }
+main { padding:15px; max-width:1200px; margin:auto; }
+.panel { background:white; padding:18px; margin:16px 0; border-radius:10px; box-shadow:0 2px 8px #0001; }
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+.form-group { display:flex; flex-direction:column; gap:7px; }
+input, select, textarea { width:100%; padding:11px; border:1px solid #ccc; border-radius:6px; }
+button { padding:11px 16px; border:0; border-radius:6px; background:#183b56; color:white; cursor:pointer; }
+button:disabled { opacity:.5; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:650px; }
+th,td { padding:11px; border-bottom:1px solid #ddd; text-align:left; }
+th { background:#183b56; color:white; }
+.summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+.summary-card { padding:16px; background:#eef3f8; border-radius:8px; }
+.summary-card strong { display:block; font-size:20px; margin-top:8px; }
+#status { font-weight:bold; margin-top:12px; }
+.small { color:#666; font-size:13px; }
+</style>
+</head>
+
+<body style="display:none">
+
+<header class="topbar">
+<div>
+<h1>LP GIMSAT COLLEGE</h1>
+<p>Fee Management System</p>
+</div>
+</header>
+
+<main>
+<p><a href="dashboard.html">← Back to Dashboard</a></p>
+
+<section class="panel">
+<h2>Fee Management</h2>
+<div class="form-group">
+<label>Search Student</label>
+<input id="studentSearch" placeholder="Search by name or admission number">
+</div>
+<div class="form-group">
+<label>Select Student</label>
+<select id="studentSelect">
+<option value="">Select Student</option>
+</select>
+</div>
+<p id="studentInfo"></p>
+</section>
+
+<section class="panel">
+<h2>Fee Summary</h2>
+<div class="summary">
+<div class="summary-card">Total Course Fee<strong id="totalFee">₹0</strong></div>
+<div class="summary-card">Total Paid<strong id="totalPaid">₹0</strong></div>
+<div class="summary-card">Pending Fee<strong id="pendingFee">₹0</strong></div>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Fee Type</th><th>Total Fee</th><th>Paid</th><th>Pending</th></tr>
+</thead>
+<tbody id="feeSummary">
+<tr><td colspan="4">Select a student</td></tr>
+</tbody>
+</table>
+</div>
+<p class="small">Fee totals are based on the configured course fee structure and recorded payments.</p>
+</section>
+
+<section class="panel">
+<h2>Record Fee Payment</h2>
+<form id="paymentForm">
+<div class="form-grid">
+
+<div class="form-group">
+<label>Fee Type *</label>
+<select id="feeType" required>
+<option value="">Select Fee Type</option>
+<option value="Admission Fee">Admission Fee</option>
+<option value="Monthly Fee">Monthly Fee</option>
+<option value="University Fee - 1st Semester">University Fee - 1st Semester</option>
+<option value="University Fee - 3rd Semester">University Fee - 3rd Semester</option>
+<option value="University Fee - 5th Semester">University Fee - 5th Semester</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Fee Month (for Monthly Fee)</label>
+<input type="month" id="feeMonth">
+</div>
+
+<div class="form-group">
+<label>Payment Date *</label>
+<input type="date" id="paymentDate" required>
+</div>
+
+<div class="form-group">
+<label>Payment Amount (₹) *</label>
+<input type="number" id="amount" min="1" step="0.01" required>
+</div>
+
+<div class="form-group">
+<label>Payment Method *</label>
+<select id="paymentMethod" required>
+<option value="">Select Method</option>
+<option>Cash</option>
+<option>UPI</option>
+<option>Bank Transfer</option>
+<option>Card</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Remarks</label>
+<input id="remarks" placeholder="Optional remarks">
+</div>
+
+</div>
+<p><button type="submit" id="savePayment">Save Payment</button></p>
+</form>
+<p id="status"></p>
+</section>
+
+<section class="panel">
+<h2>Payment History</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Date</th><th>Fee Type</th><th>Month</th>
+<th>Amount</th><th>Method</th><th>Remarks</th>
+</tr>
+</thead>
+<tbody id="paymentHistory">
+<tr><td colspan="6">Select a student</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+
+<script type="module">
+import { auth, db } from "./firebase.js";
+
+import {
+onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+collection, getDocs, addDoc, query, where, orderBy
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+
+const $ = id => document.getElementById(id);
+
+let students = [];
+let selectedStudent = null;
+let payments = [];
+
+const feeStructures = {
+"AHM": {
+"Admission Fee":22500,
+"Monthly Fee":5000
+},
+"HM": {
+"Admission Fee":22500,
+"Monthly Fee":5000
+},
+"Logistics and Supply Chain Management": {
+"Admission Fee":22500,
+"Monthly Fee":5000
+},
+"Hospital Administration": {
+"Admission Fee":22500,
+"Monthly Fee":5000
+},
+"BBA Retail": {
+"Monthly Fee":7000,
+"University Fee - 1st Semester":30000,
+"University Fee - 3rd Semester":30000,
+"University Fee - 5th Semester":30000
+},
+"BSc Hospitality and Hotel Management": {
+"Monthly Fee":8000,
+"University Fee - 1st Semester":30000,
+"University Fee - 3rd Semester":30000,
+"University Fee - 5th Semester":30000
+}
+};
+
+function money(value) {
+return "₹" + Number(value || 0).toLocaleString("en-IN", {
+maximumFractionDigits:2
+});
+}
+
+function structureFor(student) {
+return feeStructures[student.course] || {};
+}
+
+function expectedTotal(structure) {
+return Object.values(structure).reduce((sum,value)=>sum+value,0);
+}
+
+function paymentKey(payment) {
+return payment.feeType === "Monthly Fee"
+? payment.feeType + "|" + (payment.feeMonth || "")
+: payment.feeType;
+}
+
+function expectedForKey(structure,key) {
+if (key.startsWith("Monthly Fee|")) {
+return structure["Monthly Fee"] || 0;
+}
+return structure[key] || 0;
+}
+
+async function loadStudents() {
+const snapshot = await getDocs(collection(db,"students"));
+students = snapshot.docs.map(item=>({id:item.id,...item.data()}));
+renderStudentOptions();
+}
+
+function renderStudentOptions() {
+const search = $("studentSearch").value.toLowerCase();
+const select = $("studentSelect");
+select.innerHTML = '<option value="">Select Student</option>';
+
+students.filter(s=>
+[s.studentName,s.admissionNo,s.course,s.batch,s.phone]
+.some(v=>String(v||"").toLowerCase().includes(search))
+).forEach(s=>{
+const option = document.createElement("option");
+option.value = s.id;
+option.textContent = `${s.studentName} - ${s.admissionNo}`;
+select.appendChild(option);
+});
+}
+
+async function selectStudent() {
+const id = $("studentSelect").value;
+selectedStudent = students.find(s=>s.id===id) || null;
+
+if (!selectedStudent) {
+$("studentInfo").textContent = "";
+payments = [];
+renderSummary();
+return;
+}
+
+$("studentInfo").textContent =
+`${selectedStudent.course} | ${selectedStudent.batch} | Academic Year Start: ${selectedStudent.academicYearStartDate || "Not Set"}`;
+
+await loadPayments();
+}
+
+async function loadPayments() {
+if (!selectedStudent) return;
+
+const q = query(
+collection(db,"feePayments"),
+where("studentId","==",selectedStudent.id)
+);
+
+const snapshot = await getDocs(q);
+payments = snapshot.docs.map(item=>({id:item.id,...item.data()}));
+payments.sort((a,b)=>String(b.paymentDate||"").localeCompare(String(a.paymentDate||"")));
+renderSummary();
+}
+
+function renderSummary() {
+const body = $("feeSummary");
+body.innerHTML = "";
+
+if (!selectedStudent) {
+body.innerHTML = '<tr><td colspan="4">Select a student</td></tr>';
+$("totalFee").textContent = money(0);
+$("totalPaid").textContent = money(0);
+$("pendingFee").textContent = money(0);
+$("paymentHistory").innerHTML = '<tr><td colspan="6">Select a student</td></tr>';
+return;
+}
+
+const structure = structureFor(selectedStudent);
+const paidByKey = {};
+
+payments.forEach(p=>{
+const key = paymentKey(p);
+paidByKey[key] = (paidByKey[key] || 0) + Number(p.amount || 0);
+});
+
+let total = 0;
+let totalPaid = 0;
+
+Object.entries(structure).forEach(([type,amount])=>{
+if (type === "Monthly Fee") {
+const months = [...new Set(
+payments.filter(p=>p.feeType==="Monthly Fee" && p.feeMonth)
+.map(p=>p.feeMonth)
+)];
+
+months.forEach(month=>{
+const key = type + "|" + month;
+const paid = paidByKey[key] || 0;
+total += amount;
+totalPaid += paid;
+
+addSummaryRow(body, type + " (" + month + ")", amount, paid);
+});
+} else {
+const paid = paidByKey[type] || 0;
+total += amount;
+totalPaid += paid;
+addSummaryRow(body,type,amount,paid);
+}
+});
+
+$("totalFee").textContent = money(total);
+$("totalPaid").textContent = money(totalPaid);
+$("pendingFee").textContent = money(Math.max(0,total-totalPaid));
+
+if (!Object.keys(structure).length) {
+body.innerHTML = '<tr><td colspan="4">Fee structure not configured for this course.</td></tr>';
+}
+
+renderHistory();
+}
+
+function addSummaryRow(body,type,total,paid) {
+const row = document.createElement("tr");
+[
+type,
+money(total),
+money(paid),
+money(Math.max(0,total-paid))
+].forEach(value=>{
+const cell = document.createElement("td");
+cell.textContent = value;
+row.appendChild(cell);
+});
+body.appendChild(row);
+}
+
+function renderHistory() {
+const body = $("paymentHistory");
+body.innerHTML = "";
+
+if (!payments.length) {
+body.innerHTML = '<tr><td colspan="6">No payments recorded.</td></tr>';
+return;
+}
+
+payments.forEach(p=>{
+const row = document.createElement("tr");
+[
+p.paymentDate || "",
+p.feeType || "",
+p.feeMonth || "-",
+money(p.amount),
+p.paymentMethod || "",
+p.remarks || ""
+].forEach(value=>{
+const cell = document.createElement("td");
+cell.textContent = value;
+row.appendChild(cell);
+});
+body.appendChild(row);
+});
+}
+
+$("studentSearch").addEventListener("input",renderStudentOptions);
+
+$("studentSelect").addEventListener("change",selectStudent);
+
+$("paymentForm").addEventListener("submit",async event=>{
+event.preventDefault();
+$("status").textContent = "";
+
+if (!selectedStudent) {
+$("status").textContent = "Please select a student.";
+return;
+}
+
+const feeType = $("feeType").value;
+const feeMonth = $("feeMonth").value;
+const amount = Number($("amount").value);
+const structure = structureFor(selectedStudent);
+
+if (!structure[feeType]) {
+$("status").textContent = "This fee type is not available for the selected course.";
+return;
+}
+
+if (feeType==="Monthly Fee" && !feeMonth) {
+$("status").textContent = "Please select the fee month.";
+return;
+}
+
+if (!Number.isFinite(amount) || amount<=0) {
+$("status").textContent = "Enter a valid payment amount.";
+return;
+}
+
+const data = {
+studentId:selectedStudent.id,
+admissionNo:selectedStudent.admissionNo || "",
+studentName:selectedStudent.studentName || "",
+course:selectedStudent.course || "",
+feeType,
+feeMonth:feeType==="Monthly Fee" ? feeMonth : "",
+paymentDate:$("paymentDate").value,
+amount,
+paymentMethod:$("paymentMethod").value,
+remarks:$("remarks").value.trim(),
+createdAt:new Date().toISOString()
+};
+
+$("savePayment").disabled = true;
+
+try {
+await addDoc(collection(db,"feePayments"),data);
+$("status").textContent = "Payment saved successfully.";
+$("paymentForm").reset();
+$("paymentDate").value = new Date().toISOString().slice(0,10);
+await loadPayments();
+} catch(error) {
+console.error(error);
+$("status").textContent = "Payment save failed: " + error.message;
+} finally {
+$("savePayment").disabled = false;
+}
+});
+
+$("paymentDate").value = new Date().toISOString().slice(0,10);
+
+onAuthStateChanged(auth,async user=>{
+if (!user) {
+window.location.replace("login.html");
+return;
+}
+
+if (user.uid!==ADMIN_UID) {
+await signOut(auth);
+window.location.replace("login.html");
+return;
+}
+
+document.body.style.display = "";
+try {
+await loadStudents();
+} catch(error) {
+console.error(error);
+$("status").textContent = "Unable to load students: " + error.message;
+}
+});
+</script>
+</body>
+</html>
