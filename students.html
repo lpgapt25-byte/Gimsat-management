@@ -1,0 +1,590 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GIMSAT Student Management</title>
+    <link rel="stylesheet" href="../style.css">
+
+    <style>
+        .student-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            min-height: 80px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .student-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 750px;
+        }
+
+        .student-table th,
+        .student-table td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        .student-table th {
+            background: #183b56;
+            color: white;
+        }
+
+        .delete-btn {
+            background: #d93025;
+            color: white;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 12px;
+            margin: 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .status-message {
+            margin: 12px 0;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>LP GIMSAT COLLEGE</h1>
+        <p>Student Management System</p>
+    </div>
+</header>
+
+<main>
+
+    <p>
+        <a href="../dashboard.html">← Back to Dashboard</a>
+    </p>
+
+    <div class="welcome">
+        <h2>Student Registration</h2>
+        <p>Add New Student Details</p>
+    </div>
+
+    <section class="panel">
+
+        <h2>Admission Form</h2>
+
+        <form id="studentForm">
+
+            <div class="student-form">
+
+                <div class="form-group">
+                    <label for="admissionNo">Admission Number *</label>
+                    <input
+                        type="text"
+                        id="admissionNo"
+                        placeholder="Enter Admission Number"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <label for="studentName">Student Name *</label>
+                    <input
+                        type="text"
+                        id="studentName"
+                        placeholder="Enter Student Name"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <label for="course">Course *</label>
+                    <select id="course" required>
+                        <option value="">Select Course</option>
+                        <option>AHM</option>
+                        <option>HM</option>
+                        <option>BBA Retail</option>
+                        <option>BSc Hospitality and Hotel Management</option>
+                        <option>Aviation</option>
+                        <option>Logistics and Supply Chain Management</option>
+                        <option>Hospital Administration</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="batch">Batch *</label>
+                    <input
+                        type="text"
+                        id="batch"
+                        placeholder="Example: May 2026"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Phone Number *</label>
+                    <input
+                        type="tel"
+                        id="phone"
+                        placeholder="Enter Phone Number"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <label for="admissionDate">Admission Date *</label>
+                    <input
+                        type="date"
+                        id="admissionDate"
+                        required>
+                </div>
+
+                <div class="form-group full-width">
+                    <label for="address">Address</label>
+                    <textarea
+                        id="address"
+                        placeholder="Enter Student Address"></textarea>
+                </div>
+
+                <div class="form-group full-width">
+                    <button type="submit" id="saveBtn">
+                        Save Student
+                    </button>
+                </div>
+
+            </div>
+
+        </form>
+
+        <p id="statusMessage" class="status-message"></p>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Student Records</h2>
+
+        <input
+            type="text"
+            id="studentSearch"
+            class="search-box"
+            placeholder="Search by Name, Admission Number, Course or Batch">
+
+        <p id="studentCount">Loading Students...</p>
+
+        <div class="table-wrapper">
+
+            <table class="student-table">
+
+                <thead>
+                    <tr>
+                        <th>Admission No.</th>
+                        <th>Student Name</th>
+                        <th>Course</th>
+                        <th>Batch</th>
+                        <th>Phone</th>
+                        <th>Admission Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="studentTableBody">
+                    <tr>
+                        <td colspan="7">Loading...</td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<script type="module">
+
+import { auth, db } from "../firebase.js";
+
+import {
+    onAuthStateChanged,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+    collection,
+    addDoc,
+    getDocs,
+    deleteDoc,
+    doc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+
+// ADMIN SECURITY
+
+const ADMIN_UID = "4XwB0nvtU4Smv7zlDtr1VRrCaGV2";
+
+document.body.style.display = "none";
+
+const studentForm = document.getElementById("studentForm");
+const studentTableBody = document.getElementById("studentTableBody");
+const studentSearch = document.getElementById("studentSearch");
+const studentCount = document.getElementById("studentCount");
+const statusMessage = document.getElementById("statusMessage");
+const saveBtn = document.getElementById("saveBtn");
+
+let allStudents = [];
+
+
+// LOAD STUDENTS
+
+async function loadStudents() {
+
+    studentTableBody.innerHTML =
+        '<tr><td colspan="7">Loading Students...</td></tr>';
+
+    try {
+
+        const snapshot = await getDocs(collection(db, "students"));
+
+        allStudents = [];
+
+        snapshot.forEach((documentSnapshot) => {
+
+            allStudents.push({
+                id: documentSnapshot.id,
+                ...documentSnapshot.data()
+            });
+
+        });
+
+        displayStudents(allStudents);
+
+    } catch (error) {
+
+        console.error(error);
+
+        studentTableBody.innerHTML =
+            '<tr><td colspan="7">Unable to load student records.</td></tr>';
+
+        studentCount.textContent = "Loading failed.";
+
+        statusMessage.textContent =
+            "Error: " + error.message;
+
+    }
+
+}
+
+
+// DISPLAY STUDENTS
+
+function displayStudents(students) {
+
+    studentTableBody.innerHTML = "";
+
+    studentCount.textContent =
+        "Total Students: " + students.length;
+
+    if (students.length === 0) {
+
+        studentTableBody.innerHTML =
+            '<tr><td colspan="7">No Student Records Found.</td></tr>';
+
+        return;
+
+    }
+
+    students.forEach((student) => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            student.admissionNo || "",
+            student.studentName || "",
+            student.course || "",
+            student.batch || "",
+            student.phone || "",
+            student.admissionDate || ""
+        ];
+
+        values.forEach((value) => {
+
+            const cell = document.createElement("td");
+
+            cell.textContent = value;
+
+            row.appendChild(cell);
+
+        });
+
+        const actionCell = document.createElement("td");
+
+        const deleteButton = document.createElement("button");
+
+        deleteButton.textContent = "Delete";
+
+        deleteButton.className = "delete-btn";
+
+        deleteButton.type = "button";
+
+        deleteButton.addEventListener("click", () => {
+
+            deleteStudent(student.id, student.studentName);
+
+        });
+
+        actionCell.appendChild(deleteButton);
+
+        row.appendChild(actionCell);
+
+        studentTableBody.appendChild(row);
+
+    });
+
+}
+
+
+// SAVE NEW STUDENT
+
+studentForm.addEventListener("submit", async (event) => {
+alert("Save button is working!");
+    event.preventDefault();
+
+    statusMessage.textContent = "";
+
+    const admissionNo =
+        document.getElementById("admissionNo").value.trim();
+
+    const studentName =
+        document.getElementById("studentName").value.trim();
+
+    const course =
+        document.getElementById("course").value;
+
+    const batch =
+        document.getElementById("batch").value.trim();
+
+    const phone =
+        document.getElementById("phone").value.trim();
+
+    const admissionDate =
+        document.getElementById("admissionDate").value;
+
+    const address =
+        document.getElementById("address").value.trim();
+
+
+    if (
+        !admissionNo ||
+        !studentName ||
+        !course ||
+        !batch ||
+        !phone ||
+        !admissionDate
+    ) {
+
+        statusMessage.textContent =
+            "Please fill all required fields.";
+
+        return;
+
+    }
+
+
+    const duplicate = allStudents.some((student) => {
+
+        return (
+            (student.admissionNo || "").toLowerCase() ===
+            admissionNo.toLowerCase()
+        );
+
+    });
+
+
+    if (duplicate) {
+
+        statusMessage.textContent =
+            "This Admission Number already exists.";
+
+        return;
+
+    }
+
+
+    saveBtn.disabled = true;
+
+    saveBtn.textContent = "Saving...";
+
+
+    try {
+
+        await addDoc(collection(db, "students"), {
+
+            admissionNo: admissionNo,
+            studentName: studentName,
+            course: course,
+            batch: batch,
+            phone: phone,
+            address: address,
+            admissionDate: admissionDate,
+            createdAt: new Date().toISOString()
+
+        });
+
+
+        statusMessage.textContent =
+            "Student Saved Successfully!";
+
+        studentForm.reset();
+
+        await loadStudents();
+
+    } catch (error) {
+
+        console.error(error);
+
+        statusMessage.textContent =
+            "Save Failed: " + error.message;
+
+    }
+
+
+    saveBtn.disabled = false;
+
+    saveBtn.textContent = "Save Student";
+
+});
+
+
+// SEARCH STUDENTS
+
+studentSearch.addEventListener("input", () => {
+
+    const searchText =
+        studentSearch.value.trim().toLowerCase();
+
+    const filteredStudents = allStudents.filter((student) => {
+
+        return (
+
+            (student.admissionNo || "").toLowerCase().includes(searchText) ||
+
+            (student.studentName || "").toLowerCase().includes(searchText) ||
+
+            (student.course || "").toLowerCase().includes(searchText) ||
+
+            (student.batch || "").toLowerCase().includes(searchText) ||
+
+            (student.phone || "").toLowerCase().includes(searchText)
+
+        );
+
+    });
+
+    displayStudents(filteredStudents);
+
+});
+
+
+// DELETE STUDENT
+
+async function deleteStudent(studentId, studentName) {
+
+    const confirmDelete = confirm(
+        "Are you sure you want to delete " + studentName + "?"
+    );
+
+    if (!confirmDelete) {
+        return;
+    }
+
+    try {
+
+        await deleteDoc(doc(db, "students", studentId));
+
+        statusMessage.textContent =
+            "Student Deleted Successfully!";
+
+        await loadStudents();
+
+    } catch (error) {
+
+        console.error(error);
+
+        statusMessage.textContent =
+            "Delete Failed: " + error.message;
+
+    }
+
+}
+
+
+// ADMIN LOGIN CHECK
+
+onAuthStateChanged(auth, async (user) => {
+
+    if (!user) {
+
+        window.location.replace("../login.html");
+
+        return;
+
+    }
+
+    if (user.uid !== ADMIN_UID) {
+
+        await signOut(auth);
+
+        window.location.replace("../login.html");
+
+        return;
+
+    }
+
+    document.body.style.display = "";
+
+    await loadStudents();
+
+});
+
+</script>
+
+</body>
+</html>
