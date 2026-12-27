@@ -1,0 +1,628 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIMSAT Fee Management</title>
+<link rel="stylesheet" href="style.css">
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial;background:#f4f6f9}
+main{max-width:1200px;margin:auto;padding:15px}
+.panel{background:white;padding:18px;margin:15px 0;border-radius:10px;box-shadow:0 2px 8px #0001}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.form-group{display:flex;flex-direction:column;gap:7px}
+input,select{padding:11px;border:1px solid #ccc;border-radius:6px;width:100%}
+button{padding:10px 15px;border:0;border-radius:6px;background:#183b56;color:white;cursor:pointer;margin:3px}
+button:disabled{opacity:.5}
+.secondary{background:#64748b}
+.danger{background:#b42318}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:600px}
+th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#183b56;color:white}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.summary-card{background:#eef3f8;padding:16px;border-radius:8px}
+.summary-card strong{display:block;font-size:20px;margin-top:8px}
+#status,#structureStatus{font-weight:bold;margin-top:12px}
+.small{font-size:13px;color:#666}
+.tabs{display:flex;flex-wrap:wrap;gap:5px}
+.tabs button{background:#64748b}
+.tabs button.active{background:#183b56}
+.item-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:7px;margin:8px 0}
+@media(max-width:600px){.item-row{grid-template-columns:1fr 1fr}.item-row input:first-child{grid-column:span 2}}
+</style>
+</head>
+<body style="display:none">
+
+<header class="topbar">
+<div>
+<h1>LP GIMSAT COLLEGE</h1>
+<p>Fee Management System</p>
+</div>
+</header>
+
+<main>
+<p><a href="dashboard.html">← Back to Dashboard</a></p>
+
+<div class="tabs">
+<button id="settingsTab" class="active">Fee Structure Settings</button>
+<button id="collectionTab">Fee Collection</button>
+</div>
+
+<section id="settingsSection" class="panel">
+<h2>Fee Structure Settings</h2>
+<p class="small">Select a course and enter or update its fee items.</p>
+
+<div class="form-group">
+<label>Select Course</label>
+<select id="structureCourse">
+<option value="">Select Course</option>
+</select>
+</div>
+
+<h3>Fee Items</h3>
+<div class="small">
+One-time: payable once. Monthly: amount per month multiplied by the number of installments.
+</div>
+
+<div class="item-row small">
+<strong>Fee Name</strong>
+<strong>Amount (₹)</strong>
+<strong>Type</strong>
+<strong>Installments</strong>
+<strong></strong>
+</div>
+
+<div id="feeItems"></div>
+<button type="button" id="addItem">+ Add Fee Item</button>
+<button type="button" id="saveStructure">Save Fee Structure</button>
+<p id="structureStatus"></p>
+</section>
+
+<section id="collectionSection" style="display:none">
+
+<div class="panel">
+<h2>Fee Collection</h2>
+
+<div class="form-group">
+<label>Search Student</label>
+<input id="studentSearch" placeholder="Name or admission number">
+</div>
+
+<div class="form-group">
+<label>Select Student</label>
+<select id="studentSelect">
+<option value="">Select Student</option>
+</select>
+</div>
+
+<p id="studentInfo"></p>
+</div>
+
+<div class="panel">
+<h2>Fee Summary</h2>
+<div class="summary">
+<div class="summary-card">Total Course Fee<strong id="totalFee">₹0</strong></div>
+<div class="summary-card">Total Paid<strong id="totalPaid">₹0</strong></div>
+<div class="summary-card">Pending Fee<strong id="pendingFee">₹0</strong></div>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Fee Type</th><th>Total Fee</th><th>Paid</th><th>Pending</th></tr>
+</thead>
+<tbody id="feeSummary">
+<tr><td colspan="4">Select a student</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="panel">
+<h2>Record Fee Payment</h2>
+<form id="paymentForm">
+<div class="form-grid">
+
+<div class="form-group">
+<label>Fee Type</label>
+<select id="feeType" required>
+<option value="">Select Fee Type</option>
+</select>
+</div>
+
+<div class="form-group" id="monthGroup">
+<label>Fee Month (Monthly Fee)</label>
+<input type="month" id="feeMonth">
+</div>
+
+<div class="form-group">
+<label>Payment Date</label>
+<input type="date" id="paymentDate" required>
+</div>
+
+<div class="form-group">
+<label>Payment Amount (₹)</label>
+<input type="number" id="amount" min="0.01" step="0.01" required>
+</div>
+
+<div class="form-group">
+<label>Payment Method</label>
+<select id="paymentMethod" required>
+<option value="">Select Method</option>
+<option>Cash</option>
+<option>UPI</option>
+<option>Bank Transfer</option>
+<option>Card</option>
+</select>
+</div>
+
+<div class="form-group">
+<label>Remarks</label>
+<input id="remarks" placeholder="Optional">
+</div>
+</div>
+
+<p><button type="submit" id="savePayment">Save Payment</button></p>
+</form>
+<p id="status"></p>
+</div>
+
+<div class="panel">
+<h2>Payment History</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Date</th><th>Fee Type</th><th>Month</th><th>Amount</th><th>Method</th><th>Remarks</th></tr>
+</thead>
+<tbody id="paymentHistory">
+<tr><td colspan="6">Select a student</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+</section>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+
+import {
+onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+collection,getDocs,addDoc,query,where,
+doc,getDoc,setDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id);
+
+let students=[];
+let selectedStudent=null;
+let payments=[];
+let currentItems=[];
+
+let structures={};
+
+function money(n){
+return "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+
+function safeId(value){
+return "course_"+Array.from(value).map(c=>c.codePointAt(0).toString(16)).join("_");
+}
+
+function courseNames(){
+return [...new Set(students.map(s=>s.course).filter(Boolean))].sort();
+}
+
+async function loadStructures(){
+const snap=await getDocs(collection(db,"feeStructures"));
+structures={};
+snap.forEach(d=>{
+structures[d.data().course]=d.data().items||[];
+});
+}
+
+function renderCourseOptions(){
+const select=$("structureCourse");
+select.innerHTML='<option value="">Select Course</option>';
+courseNames().forEach(course=>{
+const op=document.createElement("option");
+op.value=course;
+op.textContent=course;
+select.appendChild(op);
+});
+}
+
+function addFeeItem(item={}){
+const row=document.createElement("div");
+row.className="item-row";
+
+const name=document.createElement("input");
+name.placeholder="Fee name";
+name.value=item.name||"";
+name.className="item-name";
+
+const amount=document.createElement("input");
+amount.type="number";
+amount.min="0";
+amount.step="0.01";
+amount.placeholder="Amount";
+amount.value=item.amount??"";
+amount.className="item-amount";
+
+const type=document.createElement("select");
+type.className="item-type";
+["one-time","monthly"].forEach(v=>{
+const op=document.createElement("option");
+op.value=v;
+op.textContent=v==="one-time"?"One-time":"Monthly";
+type.appendChild(op);
+});
+type.value=item.type||"one-time";
+
+const installments=document.createElement("input");
+installments.type="number";
+installments.min="1";
+installments.step="1";
+installments.placeholder="Count";
+installments.value=item.installments??1;
+installments.className="item-installments";
+
+const remove=document.createElement("button");
+remove.type="button";
+remove.textContent="Remove";
+remove.className="danger";
+remove.onclick=()=>row.remove();
+
+type.onchange=()=>{
+installments.disabled=type.value==="one-time";
+if(type.value==="one-time")installments.value=1;
+};
+
+row.append(name,amount,type,installments,remove);
+$("feeItems").appendChild(row);
+type.onchange();
+}
+
+function readItems(){
+const rows=[...$("feeItems").querySelectorAll(".item-row")];
+const items=rows.map(row=>({
+name:row.querySelector(".item-name").value.trim(),
+amount:Number(row.querySelector(".item-amount").value),
+type:row.querySelector(".item-type").value,
+installments:Number(row.querySelector(".item-installments").value)
+}));
+
+if(!items.length)throw Error("Add at least one fee item.");
+
+const names=new Set();
+items.forEach(item=>{
+if(!item.name)throw Error("Enter every fee name.");
+if(names.has(item.name))throw Error("Fee names must be unique within a course.");
+names.add(item.name);
+if(!Number.isFinite(item.amount)||item.amount<=0)throw Error("Enter a valid amount for every fee.");
+if(item.type==="monthly"&&(!Number.isInteger(item.installments)||item.installments<1))throw Error("Enter valid monthly installments.");
+if(item.type==="one-time")item.installments=1;
+});
+return items;
+}
+
+function loadStructureEditor(){
+const course=$("structureCourse").value;
+$("feeItems").innerHTML="";
+$("structureStatus").textContent="";
+if(!course)return;
+
+const items=structures[course]||[];
+items.forEach(item=>addFeeItem(item));
+}
+
+$("structureCourse").addEventListener("change",loadStructureEditor);
+$("addItem").addEventListener("click",()=>addFeeItem());
+
+$("saveStructure").addEventListener("click",async()=>{
+const course=$("structureCourse").value;
+if(!course){
+$("structureStatus").textContent="Select a course first.";
+return;
+}
+
+try{
+const items=readItems();
+$("saveStructure").disabled=true;
+
+await setDoc(doc(db,"feeStructures",safeId(course)),{
+course,
+items,
+updatedAt:new Date().toISOString()
+});
+
+structures[course]=items;
+$("structureStatus").textContent="Fee structure saved successfully.";
+if(selectedStudent&&selectedStudent.course===course)renderSummary();
+
+}catch(e){
+$("structureStatus").textContent=e.message;
+}finally{
+$("saveStructure").disabled=false;
+}
+});
+
+function totalFor(items){
+return items.reduce((sum,item)=>
+sum+item.amount*(item.type==="monthly"?item.installments:1),0);
+}
+
+function getStudentItems(){
+return structures[selectedStudent?.course]||[];
+}
+
+async function loadStudents(){
+const snap=await getDocs(collection(db,"students"));
+students=snap.docs.map(d=>({id:d.id,...d.data()}));
+renderCourseOptions();
+renderStudentOptions();
+}
+
+function renderStudentOptions(){
+const search=$("studentSearch").value.toLowerCase();
+const select=$("studentSelect");
+const previous=select.value;
+select.innerHTML='<option value="">Select Student</option>';
+
+students.filter(s=>
+[s.studentName,s.admissionNo,s.course,s.batch,s.phone]
+.some(v=>String(v||"").toLowerCase().includes(search))
+).forEach(s=>{
+const op=document.createElement("option");
+op.value=s.id;
+op.textContent=`${s.studentName} - ${s.admissionNo}`;
+select.appendChild(op);
+});
+if(students.some(s=>s.id===previous))select.value=previous;
+}
+
+async function selectStudent(){
+const id=$("studentSelect").value;
+selectedStudent=students.find(s=>s.id===id)||null;
+payments=[];
+$("status").textContent="";
+$("paymentForm").reset();
+$("paymentDate").value=new Date().toISOString().slice(0,10);
+
+if(!selectedStudent){
+$("studentInfo").textContent="";
+renderFeeTypes();
+renderSummary();
+return;
+}
+
+$("studentInfo").textContent=
+`${selectedStudent.course} | ${selectedStudent.batch} | Academic Year Start: ${selectedStudent.academicYearStartDate||"Not Set"}`;
+
+renderFeeTypes();
+await loadPayments();
+}
+
+function renderFeeTypes(){
+const select=$("feeType");
+select.innerHTML='<option value="">Select Fee Type</option>';
+getStudentItems().forEach(item=>{
+const op=document.createElement("option");
+op.value=item.name;
+op.textContent=item.name;
+op.dataset.type=item.type;
+select.appendChild(op);
+});
+}
+
+$("feeType").addEventListener("change",()=>{
+const op=$("feeType").selectedOptions[0];
+const monthly=op?.dataset.type==="monthly";
+$("monthGroup").style.display=monthly?"flex":"none";
+$("feeMonth").required=monthly;
+if(!monthly)$("feeMonth").value="";
+});
+
+async function loadPayments(){
+const q=query(collection(db,"feePayments"),where("studentId","==",selectedStudent.id));
+const snap=await getDocs(q);
+payments=snap.docs.map(d=>({id:d.id,...d.data()}));
+payments.sort((a,b)=>String(b.paymentDate||"").localeCompare(String(a.paymentDate||"")));
+renderSummary();
+}
+
+function renderSummary(){
+const body=$("feeSummary");
+body.innerHTML="";
+if(!selectedStudent){
+body.innerHTML='<tr><td colspan="4">Select a student</td></tr>';
+$("totalFee").textContent=money(0);
+$("totalPaid").textContent=money(0);
+$("pendingFee").textContent=money(0);
+$("paymentHistory").innerHTML='<tr><td colspan="6">Select a student</td></tr>';
+return;
+}
+
+const items=getStudentItems();
+let total=0,paidTotal=0;
+
+if(!items.length){
+body.innerHTML='<tr><td colspan="4">No fee structure saved for this course. Add it in Fee Structure Settings.</td></tr>';
+}else{
+items.forEach(item=>{
+const expected=item.amount*(item.type==="monthly"?item.installments:1);
+const paid=payments.filter(p=>p.feeType===item.name)
+.reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+total+=expected;
+paidTotal+=paid;
+
+const tr=document.createElement("tr");
+[
+item.name+(item.type==="monthly"?` (${item.installments} months)`:""),
+money(expected),money(paid),money(Math.max(0,expected-paid))
+].forEach(v=>{
+const td=document.createElement("td");
+td.textContent=v;
+tr.appendChild(td);
+});
+body.appendChild(tr);
+});
+}
+
+$("totalFee").textContent=money(total);
+$("totalPaid").textContent=money(paidTotal);
+$("pendingFee").textContent=money(Math.max(0,total-paidTotal));
+renderHistory();
+}
+
+function renderHistory(){
+const body=$("paymentHistory");
+body.innerHTML="";
+if(!payments.length){
+body.innerHTML='<tr><td colspan="6">No payments recorded.</td></tr>';
+return;
+}
+payments.forEach(p=>{
+const tr=document.createElement("tr");
+[
+p.paymentDate||"",p.feeType||"",p.feeMonth||"-",
+money(p.amount),p.paymentMethod||"",p.remarks||""
+].forEach(v=>{
+const td=document.createElement("td");
+td.textContent=v;
+tr.appendChild(td);
+});
+body.appendChild(tr);
+});
+}
+
+$("studentSearch").addEventListener("input",renderStudentOptions);
+$("studentSelect").addEventListener("change",selectStudent);
+
+$("paymentForm").addEventListener("submit",async e=>{
+e.preventDefault();
+$("status").textContent="";
+
+if(!selectedStudent){
+$("status").textContent="Select a student.";
+return;
+}
+
+const item=getStudentItems().find(i=>i.name===$("feeType").value);
+if(!item){
+$("status").textContent="Select a valid fee type.";
+return;
+}
+
+const month=$("feeMonth").value;
+const amount=Number($("amount").value);
+const date=$("paymentDate").value;
+
+if(item.type==="monthly"&&!month){
+$("status").textContent="Select the fee month.";
+return;
+}
+if(!date||!Number.isFinite(amount)||amount<=0||!$("paymentMethod").value){
+$("status").textContent="Complete all required payment details.";
+return;
+}
+
+const related=payments.filter(p=>p.feeType===item.name);
+let alreadyPaid=0;
+let limit=item.amount;
+
+if(item.type==="monthly"){
+const monthPayments=related.filter(p=>p.feeMonth===month);
+alreadyPaid=monthPayments.reduce((s,p)=>s+Number(p.amount||0),0);
+const monthsUsed=new Set(related.map(p=>p.feeMonth).filter(Boolean));
+if(!monthsUsed.has(month)&&monthsUsed.size>=item.installments){
+$("status").textContent="All monthly installments have been used.";
+return;
+}
+}else{
+alreadyPaid=related.reduce((s,p)=>s+Number(p.amount||0),0);
+}
+
+const remaining=limit-alreadyPaid;
+if(remaining<=0||amount>remaining){
+$("status").textContent="Payment exceeds the pending amount. Remaining: "+money(Math.max(0,remaining));
+return;
+}
+
+const data={
+studentId:selectedStudent.id,
+admissionNo:selectedStudent.admissionNo||"",
+studentName:selectedStudent.studentName||"",
+course:selectedStudent.course||"",
+feeType:item.name,
+feeMonth:item.type==="monthly"?month:"",
+paymentDate:date,
+amount,
+paymentMethod:$("paymentMethod").value,
+remarks:$("remarks").value.trim(),
+createdAt:new Date().toISOString()
+};
+
+$("savePayment").disabled=true;
+try{
+await addDoc(collection(db,"feePayments"),data);
+$("status").textContent="Payment saved successfully.";
+$("paymentForm").reset();
+$("paymentDate").value=new Date().toISOString().slice(0,10);
+$("monthGroup").style.display="none";
+$("feeMonth").required=false;
+renderFeeTypes();
+await loadPayments();
+}catch(err){
+console.error(err);
+$("status").textContent="Payment failed: "+err.message;
+}finally{
+$("savePayment").disabled=false;
+}
+});
+
+$("settingsTab").onclick=()=>{
+$("settingsSection").style.display="";
+$("collectionSection").style.display="none";
+$("settingsTab").classList.add("active");
+$("collectionTab").classList.remove("active");
+};
+
+$("collectionTab").onclick=()=>{
+$("settingsSection").style.display="none";
+$("collectionSection").style.display="";
+$("collectionTab").classList.add("active");
+$("settingsTab").classList.remove("active");
+};
+
+onAuthStateChanged(auth,async user=>{
+if(!user){
+window.location.replace("login.html");
+return;
+}
+if(user.uid!==ADMIN_UID){
+await signOut(auth);
+window.location.replace("login.html");
+return;
+}
+document.body.style.display="";
+try{
+await loadStudents();
+await loadStructures();
+}catch(err){
+console.error(err);
+$("structureStatus").textContent="Unable to load data: "+err.message;
+}
+});
+</script>
+</body>
+</html>
