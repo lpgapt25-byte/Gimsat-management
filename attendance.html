@@ -1,0 +1,46 @@
+
+async function loadStudents(){
+    let snap = await getDocs(collection(db,"students"));
+
+    students = snap.docs.map(d => ({
+        id:d.id,
+        ...d.data()
+    })).sort((a,b)=>(a.studentName||"").localeCompare(b.studentName||""));
+
+    const courseOptions = [
+        "AHM",
+        "HM",
+        "BBA Retail",
+        "BSc Hospitality and Hotel Management",
+        "Logistics and Supply Chain Management",
+        "Hospital Administration",
+        ...students.map(s => s.course)
+    ];
+
+    const batchOptions = [
+        "BBA 2024-2027",
+        "BBA 2025-2028",
+        "BBA 2026-2029",
+        "BSc 2024-2027",
+        "BSc 2025-2028",
+        "BSc 2026-2029",
+        "AHM MAY 2026",
+        "HM MAY 2026",
+        "AHM JULY 2026",
+        "HM JULY 2026",
+        "LSM JULY 2026",
+        "HADM 2026",
+        ...students.map(s => s.batch)
+    ];
+
+    fillSelect($("courseFilter"),courseOptions,"All Courses");
+    fillSelect($("batchFilter"),batchOptions,"All Batches");
+
+    fillSelect($("reportCourse"),courseOptions,"All Courses");
+    fillSelect($("reportBatch"),batchOptions,"All Batches");
+
+    $("loadMessage").textContent =
+        students.length+" students loaded.";
+
+    await loadDate();
+}
