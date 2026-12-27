@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>GIMSAT Admin Panel</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body style="display: none;">
+
+    <header class="topbar">
+        <div>
+            <h1>LP GIMSAT COLLEGE</h1>
+            <p>College Management System</p>
+        </div>
+
+        <div class="admin">ADMIN</div>
+    </header>
+
+    <nav class="sidebar">
+        <h3>MAIN MENU</h3>
+
+        <a href="dashboard.html" class="active">Dashboard</a>
+        <a href="students/students.html">Students</a>
+        <a href="#">Fee Structure</a>
+        <a href="#">Fee Payments</a>
+        <a href="#">Pending Fees</a>
+        <a href="#">Hostel Management</a>
+        <a href="#">Attendance</a>
+        <a href="#">Reports</a>
+        <a href="#">Settings</a>
+    </nav>
+
+    <main>
+
+        <div class="welcome">
+            <h2>Admin Dashboard</h2>
+            <p>Welcome to GIMSAT Management System</p>
+        </div>
+
+        <div class="dashboard-grid">
+
+            <section class="card blue">
+                <h3>Total Students</h3>
+                <p>Not connected</p>
+            </section>
+
+            <section class="card green">
+                <h3>Fee Collection</h3>
+                <p>Not connected</p>
+            </section>
+
+            <section class="card orange">
+                <h3>Pending Fees</h3>
+                <p>Not connected</p>
+            </section>
+
+            <section class="card purple">
+                <h3>Hostel Students</h3>
+                <p>Not connected</p>
+            </section>
+
+        </div>
+
+        <div class="panel">
+            <h3>Quick Access</h3>
+
+            <div class="quick-links">
+                <a href="students/students.html">Add Student</a>
+                <a href="#">Record Payment</a>
+                <a href="#">View Pending Fees</a>
+                <a href="#">Take Attendance</a>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Recent Activities</h3>
+            <p>No activities recorded yet.</p>
+        </div>
+
+    </main>
+
+    <footer>
+        LP GIMSAT College | Management System
+    </footer>
+
+    <button id="logoutBtn" type="button">
+        Logout
+    </button>
+
+    <script type="module">
+
+        import { auth } from "./firebase.js";
+
+        import {
+            onAuthStateChanged,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+        const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+
+        const logoutBtn = document.getElementById("logoutBtn");
+
+        onAuthStateChanged(auth, async (user) => {
+
+            if (!user) {
+                window.location.replace("./login.html");
+                return;
+            }
+
+            if (user.uid !== ADMIN_UID) {
+
+                await signOut(auth);
+
+                window.location.replace("./login.html");
+                return;
+
+            }
+
+            document.body.style.display = "";
+
+        });
+
+        logoutBtn.addEventListener("click", async () => {
+
+            logoutBtn.disabled = true;
+
+            try {
+
+                await signOut(auth);
+
+                window.location.replace("./login.html");
+
+            } catch (error) {
+
+                alert("Logout Failed: " + error.message);
+
+                logoutBtn.disabled = false;
+
+            }
+
+        });
+
+    </script>
+
+</body>
+</html>
