@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document & File Management | LP GIMSAT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172033;font:14px Arial,sans-serif}header{background:#14243b;color:white;padding:20px}header h1{margin:0 0 5px;font-size:22px}header p{margin:0;color:#cbd5e1}main{max-width:1150px;margin:20px auto;padding:0 14px}.bar,.panel,.stat{background:white;border:1px solid #e3e7ee;border-radius:12px}.bar{padding:12px;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}button{border:0;border-radius:7px;padding:10px 13px;background:#2457a7;color:white;font-weight:600;cursor:pointer}.secondary{background:#e9eef6;color:#24344b}.danger{background:#b83242}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.stat{padding:14px}.stat small{color:#667085}.stat strong{display:block;font-size:22px;margin-top:6px}.panel{padding:16px;margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}label{display:block;font-size:12px;font-weight:600;color:#475467;margin-bottom:5px}input,select,textarea{width:100%;padding:10px;border:1px solid #cbd2dc;border-radius:7px;font:14px Arial;background:white}textarea{min-height:65px}.wide{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:10px;border-bottom:1px solid #e6e9ef;text-align:left}th{background:#f0f3f8;font-size:12px;color:#475467}.muted{color:#667085}.hidden{display:none!important}.small{padding:6px 8px;font-size:12px}.pill{background:#edf2f7;border-radius:20px;padding:4px 8px;font-size:11px}#message{margin-top:10px;color:#667085}#storageNote{background:#fff8e8;border:1px solid #f1d89b;border-radius:8px;padding:11px;margin-bottom:14px;color:#704d08}@media(max-width:700px){.grid,.filters{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}}@media(max-width:430px){.grid,.filters{grid-template-columns:1fr}}@media print{.bar,.actions,.filters,form,#storageNote{display:none!important}body{background:white}main{margin:0}}
+</style></head>
+<body>
+<header><h1>LP GIMSAT — Document & File Management</h1><p>Student records • Staff records • Institutional documents</p></header>
+<main id="app" class="hidden">
+<div class="bar"><button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button><button class="secondary" id="refresh">Refresh</button><button class="secondary" onclick="window.print()">Print Register</button><button class="danger" id="logout">Logout</button></div>
+<div id="storageNote"><b>Storage setup required:</b> File uploads use Firebase Storage. Enable Firebase Storage in the Firebase Console and publish the Storage rules shown below before uploading files. Document register and saved links work without file upload.</div>
+<div class="stats"><div class="stat"><small>Total Documents</small><strong id="total">0</strong></div><div class="stat"><small>Student Documents</small><strong id="studentCount">0</strong></div><div class="stat"><small>Staff / Institution</small><strong id="otherCount">0</strong></div></div>
+<section class="panel"><h2 id="formTitle">Add Document</h2>
+<form id="docForm"><input type="hidden" id="editId"><input type="hidden" id="oldPath">
+<div class="grid">
+<div><label>Document For *</label><select id="ownerType" required><option>Student</option><option>Staff</option><option>Institution</option></select></div>
+<div><label>Student / Staff *</label><select id="person"><option value="">Select person</option></select></div>
+<div><label>Document Category *</label><select id="category" required><option>Admission Form</option><option>SSLC Certificate</option><option>Plus Two Certificate</option><option>Transfer Certificate</option><option>Conduct Certificate</option><option>ID Proof</option><option>Photo</option><option>Agreement</option><option>Medical Certificate</option><option>Staff Qualification</option><option>Appointment Letter</option><option>Institutional</option><option>Other</option></select></div>
+<div><label>Document Title *</label><input id="title" required placeholder="Enter document title"></div>
+<div><label>Document Date</label><input id="docDate" type="date"></div>
+<div><label>Reference / Register Number</label><input id="reference" placeholder="Optional"></div>
+<div class="wide"><label>Upload File (PDF / JPG / PNG / DOC / DOCX, max 5 MB)</label><input id="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div>
+<div><label>Or Existing File URL</label><input id="fileUrl" type="url" placeholder="https://..."></div>
+<div><label>Access / Status</label><select id="status"><option>Active</option><option>Archived</option><option>Pending Verification</option></select></div>
+<div class="wide"><label>Remarks</label><textarea id="remarks"></textarea></div>
+</div><div class="actions"><button type="submit" id="save">Save Document</button><button type="button" class="secondary" id="clear">Clear</button></div><div id="message"></div>
+</form></section>
+<section class="panel"><h2>Document Register</h2>
+<div class="filters"><div><label>Owner Type</label><select id="filterOwner"><option value="">All</option><option>Student</option><option>Staff</option><option>Institution</option></select></div><div><label>Category</label><select id="filterCategory"><option value="">All Categories</option></select></div><div><label>Status</label><select id="filterStatus"><option value="">All</option><option>Active</option><option>Archived</option><option>Pending Verification</option></select></div><div><label>Search</label><input id="search" placeholder="Name, title, ID, reference"></div></div>
+<div class="tablewrap"><table><thead><tr><th>Owner</th><th>Document</th><th>Category</th><th>Date</th><th>Reference</th><th>Status</th><th>File</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main><div id="loading" style="text-align:center;padding:35px">Checking administrator access…</div>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,addDoc,updateDoc,deleteDoc,doc,query,orderBy} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {getStorage,ref,uploadBytes,getDownloadURL,deleteObject} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2",storage=getStorage();
+const $=id=>document.getElementById(id);let docs=[],students=[],staff=[],editing=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function say(t,bad=false){$("message").textContent=t;$("message").style.color=bad?"#b83242":"#16845b";}
+onAuthStateChanged(auth,async u=>{if(!u){location.href="login.html";return}if(u.uid!==ADMIN_UID){await signOut(auth);location.href="login.html";return}$("loading").classList.add("hidden");$("app").classList.remove("hidden");await loadAll()});
+async function loadAll(){
+ try{const [ds,ss,st]=await Promise.all([getDocs(query(collection(db,"institutionDocuments"),orderBy("createdAt","desc"))),getDocs(collection(db,"students")),getDocs(collection(db,"staff"))]);docs=ds.docs.map(x=>({id:x.id,...x.data()}));students=ss.docs.map(x=>({id:x.id,...x.data()}));staff=st.docs.map(x=>({id:x.id,...x.data()}));}
+ catch(e){say("Unable to load records: "+e.message,true);return}
+ fillPeople();render();
+}
+function fillPeople(){const type=$("ownerType").value;let list=type==="Student"?students:type==="Staff"?staff:[];$("person").disabled=type==="Institution";$("person").innerHTML=type==="Institution"?'<option value="">Institution record</option>':'<option value="">Select person</option>'+list.map(p=>{const name=p.studentName||p.name||"Unnamed";const no=p.admissionNo||p.staffId||"";return `<option value="${p.id}">${esc(name)} — ${esc(no)}</option>`}).join("");}
+$("ownerType").onchange=fillPeople;
+function render(){
+ $("total").textContent=docs.length;$("studentCount").textContent=docs.filter(x=>x.ownerType==="Student").length;$("otherCount").textContent=docs.filter(x=>x.ownerType!=="Student").length;
+ const cats=[...new Set(docs.map(x=>x.category).filter(Boolean))];$("filterCategory").innerHTML='<option value="">All Categories</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join("");
+ const owner=$("filterOwner").value,cat=$("filterCategory").value,status=$("filterStatus").value,q=$("search").value.toLowerCase();
+ const list=docs.filter(x=>(!owner||x.ownerType===owner)&&(!cat||x.category===cat)&&(!status||x.status===status)&&(!q||[x.ownerName,x.ownerCode,x.title,x.category,x.reference].join(" ").toLowerCase().includes(q)));
+ $("rows").innerHTML=list.map(x=>`<tr><td><b>${esc(x.ownerName||"Institution")}</b><br><small>${esc(x.ownerCode||x.ownerType)}</small></td><td>${esc(x.title)}</td><td>${esc(x.category)}</td><td>${esc(x.docDate||"—")}</td><td>${esc(x.reference||"—")}</td><td><span class="pill">${esc(x.status)}</span></td><td>${x.fileUrl?`<a href="${esc(x.fileUrl)}" target="_blank" rel="noopener">Open / Download</a>`:"—"}</td><td><button class="small secondary" data-edit="${x.id}">Edit</button> <button class="small danger" data-del="${x.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="8">No documents found.</td></tr>';
+ $("rows").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>edit(b.dataset.edit));$("rows").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>remove(b.dataset.del));
+}
+["filterOwner","filterCategory","filterStatus","search"].forEach(id=>$(id).addEventListener("input",render));
+$("docForm").onsubmit=async e=>{
+ e.preventDefault();const type=$("ownerType").value,person=type==="Institution"?null:(type==="Student"?students:staff).find(x=>x.id===$("person").value);
+ if(type!=="Institution"&&!person){say("Select a student or staff member.",true);return}
+ const file=$("file").files[0];if(file&&file.size>5*1024*1024){say("File size must be 5 MB or less.",true);return}
+ let fileUrl=$("fileUrl").value.trim(),filePath=$("oldPath").value;
+ try{
+  $("save").disabled=true;$("save").textContent="Saving…";
+  if(file){const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=`institutionDocuments/${Date.now()}_${safe}`,r=ref(storage,path);await uploadBytes(r,file);fileUrl=await getDownloadURL(r);filePath=path;}
+  const data={ownerType:type,ownerId:person?.id||"",ownerName:person?(person.studentName||person.name||""):"LP GIMSAT",ownerCode:person?(person.admissionNo||person.staffId||""):"",title:$("title").value.trim(),category:$("category").value,docDate:$("docDate").value,reference:$("reference").value.trim(),fileUrl,filePath,status:$("status").value,remarks:$("remarks").value.trim(),updatedAt:new Date().toISOString()};
+  if(editing){await updateDoc(doc(db,"institutionDocuments",editing),data);say("Document updated.");}
+  else{data.createdAt=new Date().toISOString();await addDoc(collection(db,"institutionDocuments"),data);say("Document saved.");}
+  resetForm();await loadAll();
+ }catch(err){say("Save failed: "+err.message,true)}finally{$("save").disabled=false;$("save").textContent=editing?"Update Document":"Save Document";}
+};
+function resetForm(){editing=null;$("docForm").reset();$("editId").value="";$("oldPath").value="";$("formTitle").textContent="Add Document";$("save").textContent="Save Document";fillPeople();}
+$("clear").onclick=resetForm;
+function edit(id){const x=docs.find(d=>d.id===id);if(!x)return;editing=id;$("ownerType").value=x.ownerType;fillPeople();$("person").value=x.ownerId||"";$("title").value=x.title||"";$("category").value=x.category||"Other";$("docDate").value=x.docDate||"";$("reference").value=x.reference||"";$("fileUrl").value=x.fileUrl||"";$("oldPath").value=x.filePath||"";$("status").value=x.status||"Active";$("remarks").value=x.remarks||"";$("formTitle").textContent="Edit Document";$("save").textContent="Update Document";window.scrollTo({top:0,behavior:"smooth"});}
+async function remove(id){if(!confirm("Delete this document record? Uploaded file will also be deleted if possible."))return;const x=docs.find(d=>d.id===id);try{await deleteDoc(doc(db,"institutionDocuments",id));if(x?.filePath){try{await deleteObject(ref(storage,x.filePath))}catch(_){}}await loadAll();}catch(e){say("Delete failed: "+e.message,true)}}
+$("refresh").onclick=loadAll;$("logout").onclick=()=>signOut(auth);
+</script></body></html>
