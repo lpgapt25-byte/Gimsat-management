@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LP GIMSAT | Legacy Fee Import & Editor</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#f3f5f8;color:#172536;margin:0}
+main{max-width:1250px;margin:auto;padding:16px}.panel{background:#fff;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #10203012}
+h2{margin:0 0 12px}.muted{color:#64748b;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;font:inherit}
+button{padding:10px 15px;border:0;border-radius:7px;background:#183b56;color:white;font-weight:600;margin:4px 3px;cursor:pointer}
+button.secondary{background:#64748b}button.danger{background:#b42318}button:disabled{opacity:.5;cursor:not-allowed}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:850px}th,td{padding:9px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px}th{background:#183b56;color:white;position:sticky;top:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:#eef3f8;padding:14px;border-radius:9px}.stat b{display:block;font-size:22px;margin-top:5px}
+#message{font-weight:600;margin-top:10px;white-space:pre-wrap}.tag{display:inline-block;background:#e8eef5;border-radius:20px;padding:4px 8px;font-size:12px}
+.editgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.field label{font-size:12px;color:#475569;display:block;margin-bottom:4px}
+@media(max-width:600px){main{padding:9px}.panel{padding:13px}}
+</style>
+</head>
+<body style="display:none">
+<header class="topbar"><div><h1>LP GIMSAT COLLEGE</h1><p>Legacy Fee Register Import & Editor</p></div></header>
+<main>
+<p><a href="dashboard.html">← Back to Dashboard</a> | <a href="fees.html">Fee Management</a></p>
+<section class="panel">
+<h2>Import Old Fee Registers</h2>
+<p class="muted">Upload one original Excel workbook. All detected columns and month/semester values are retained. Import is duplicate-checked by sheet, student name and phone.</p>
+<div class="grid">
+<div><label>Excel file (.xlsx)</label><input type="file" id="excelFile" accept=".xlsx,.xls"></div>
+<div><label>Default course (optional)</label><select id="course"><option value="">Auto from sheet title</option><option>AHM</option><option>HM</option><option>BBA Retail</option><option>BSc Hospitality and Hotel Management</option><option>Logistics and Supply Chain Management</option><option>Hospital Administration</option></select></div>
+</div>
+<button id="previewBtn">Read & Preview Excel</button>
+<button id="importBtn" disabled>Import New Records</button>
+<div id="message"></div>
+</section>
+<section class="panel" id="previewPanel" style="display:none">
+<h2>Import Preview</h2><div class="stats" id="previewStats"></div>
+<div class="tablewrap"><table><thead><tr><th>Sheet / Batch</th><th>Student</th><th>Phone</th><th>Total Fee</th><th>Total Paid</th><th>Balance / Pending</th><th>Fields Found</th></tr></thead><tbody id="previewRows"></tbody></table></div>
+</section>
+<section class="panel">
+<h2>Imported Legacy Fee Records</h2>
+<div class="grid">
+<div><label>Search student / admission no / phone</label><input id="search" placeholder="Search..."></div>
+<div><label>Batch / Sheet</label><select id="sheetFilter"><option value="">All batches / sheets</option></select></div>
+</div>
+<div class="stats" id="recordStats"></div>
+<div class="tablewrap"><table><thead><tr><th>Batch / Sheet</th><th>Student</th><th>Phone</th><th>Total Fee</th><th>Paid</th><th>Pending</th><th>Action</th></tr></thead><tbody id="recordRows"><tr><td colspan="7">Loading records...</td></tr></tbody></table></div>
+</section>
+<section class="panel" id="editor" style="display:none">
+<h2>Edit Fee Record</h2><p class="muted">All imported source fields can be edited. Save updates the existing Firestore record; it does not create a duplicate.</p>
+<div id="editFields" class="editgrid"></div>
+<div style="margin-top:14px"><button id="saveEdit">Save Changes</button><button class="secondary" id="cancelEdit">Cancel</button><button class="danger" id="deleteRecord">Delete Record</button></div>
+<div id="editMessage"></div>
+</section>
+</main>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,addDoc,updateDoc,deleteDoc,doc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id);
+let parsed=[],records=[],editing=null;
+const norm=s=>String(s??"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
+const num=v=>{if(typeof v==="number")return v;let n=Number(String(v??"").replace(/[₹,\s]/g,""));return Number.isFinite(n)?n:0};
+const val=(obj,terms)=>{for(const [k,v] of Object.entries(obj)){let key=norm(k);if(terms.some(t=>key.includes(t))&&v!==""&&v!=null)return v;}return ""};
+function courseFromSheet(sheet,override){
+ if(override)return override;
+ const s=norm(sheet);
+ if(s.includes("bba")||s.includes("dg"))return "BBA Retail";
+ if(s.includes("bsc"))return "BSc Hospitality and Hotel Management";
+ if(s.includes("ahm")||s.includes("aviation"))return "AHM";
+ if(s.includes("hm")||s.includes("hotel"))return "HM";
+ if(s.includes("lsm")||s.includes("logistic"))return "Logistics and Supply Chain Management";
+ if(s.includes("hadm")||s.includes("hospitaladmin"))return "Hospital Administration";
+ return "Unclassified";
+}
+function findHeader(rows){
+ for(let i=0;i<Math.min(rows.length,12);i++){
+  const cells=(rows[i]||[]).map(norm);
+  if(cells.some(x=>x==="name"||x.includes("studentname")) && cells.some(x=>x.includes("slno")||x.includes("admdate")||x.includes("contactnumber")||x==="name"))return i;
+ }
+ return -1;
+}
+function parseWorkbook(wb,override){
+ const out=[];
+ for(const sheetName of wb.SheetNames){
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:"",raw:false});
+  const hi=findHeader(rows);if(hi<0)continue;
+  const headers=rows[hi].map((h,i)=>String(h||"").trim()||("Column "+(i+1)));
+  for(let r=hi+1;r<rows.length;r++){
+   const row=rows[r]||[];if(!row.some(v=>String(v??"").trim()))continue;
+   const fields={};headers.forEach((h,i)=>{let v=row[i];if(v!==""&&v!==null&&v!==undefined)fields[h]=v;});
+   const name=String(val(fields,["studentname","name"])).trim();
+   if(!name||norm(name)==="total"||norm(name)==="slno")continue;
+   const phone=String(val(fields,["contactnumber","mobilenumber","phone"])).replace(/\.0$/,"");
+   const admissionNo=String(val(fields,["admissionno","admno","regno"])).trim();
+   const totalFee=num(val(fields,["totalfee","semtotal","semesterfee","coursefee"]));
+   const paid=num(val(fields,["totalpaid","paid"]));
+   const pendingRaw=val(fields,["totalpending","totalbalance","balance","tuitionbal","pending"]);
+   const pending=pendingRaw===""?Math.max(0,totalFee-paid):num(pendingRaw);
+   out.push({sourceSheet:sheetName,batch:sheetName,course:courseFromSheet(sheetName,override),studentName:name,phone,parentPhone:String(val(fields,["parentsnumber","parentnumber"])),admissionNo,totalFee,totalPaid:paid,pending,originalFields:fields,sourceRow:r+1,importedAt:new Date().toISOString()});
+  }
+ }
+ return out;
+}
+$("previewBtn").onclick=async()=>{
+ const f=$("excelFile").files[0];if(!f){$("message").textContent="Please select the Excel file.";return;}
+ try{
+  $("message").textContent="Reading workbook...";
+  const buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:"array",cellDates:false});
+  parsed=parseWorkbook(wb,$("course").value);
+  if(!parsed.length){$("message").textContent="No student rows found. Please check the Excel header rows.";return;}
+  $("previewPanel").style.display="";
+  $("previewStats").innerHTML=`<div class="stat">Sheets<strong>${wb.SheetNames.length}</strong></div><div class="stat">Student rows<strong>${parsed.length}</strong></div><div class="stat">Detected batches<strong>${new Set(parsed.map(x=>x.sourceSheet)).size}</strong></div>`;
+  $("previewRows").innerHTML=parsed.slice(0,250).map(x=>`<tr><td>${esc(x.sourceSheet)}</td><td>${esc(x.studentName)}</td><td>${esc(x.phone)}</td><td>${money(x.totalFee)}</td><td>${money(x.totalPaid)}</td><td>${money(x.pending)}</td><td>${Object.keys(x.originalFields).length}</td></tr>`).join("");
+  $("message").textContent=`Preview ready: ${parsed.length} student rows detected.`;
+  $("importBtn").disabled=false;
+ }catch(e){$("message").textContent="Excel read failed: "+e.message;}
+};
+$("importBtn").onclick=async()=>{
+ if(!parsed.length)return;
+ $("importBtn").disabled=true;$("message").textContent="Checking duplicates and importing...";
+ try{
+  const snap=await getDocs(collection(db,"legacyFeeRecords"));
+  const keys=new Set(snap.docs.map(d=>{const x=d.data();return `${norm(x.sourceSheet)}|${norm(x.studentName)}|${norm(x.phone)}`;}));
+  let added=0,duplicates=0;
+  for(const rec of parsed){
+   const key=`${norm(rec.sourceSheet)}|${norm(rec.studentName)}|${norm(rec.phone)}`;
+   if(keys.has(key)){duplicates++;continue;}
+   await addDoc(collection(db,"legacyFeeRecords"),rec);keys.add(key);added++;
+  }
+  $("message").textContent=`Import completed. Added: ${added} | Duplicates skipped: ${duplicates}`;
+  parsed=[];$("importBtn").disabled=true;await loadRecords();
+ }catch(e){$("message").textContent="Import failed: "+e.message;$("importBtn").disabled=false;}
+};
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function money(v){return "₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});}
+async function loadRecords(){
+ const snap=await getDocs(collection(db,"legacyFeeRecords"));
+ records=snap.docs.map(d=>({id:d.id,...d.data()}));
+ const sheets=[...new Set(records.map(r=>r.sourceSheet).filter(Boolean))].sort();
+ const sel=$("sheetFilter"),old=sel.value;sel.innerHTML='<option value="">All batches / sheets</option>'+sheets.map(s=>`<option>${esc(s)}</option>`).join("");if(sheets.includes(old))sel.value=old;
+ renderRecords();
+}
+function renderRecords(){
+ const q=$("search").value.toLowerCase(),sf=$("sheetFilter").value;
+ const filtered=records.filter(r=>(!sf||r.sourceSheet===sf)&&[r.studentName,r.admissionNo,r.phone,r.batch,r.course].some(v=>String(v||"").toLowerCase().includes(q)));
+ $("recordStats").innerHTML=`<div class="stat">Total Records<strong>${records.length}</strong></div><div class="stat">Filtered<strong>${filtered.length}</strong></div><div class="stat">Pending Total<strong>${money(filtered.reduce((s,r)=>s+num(r.pending),0))}</strong></div>`;
+ $("recordRows").innerHTML=filtered.map(r=>`<tr><td>${esc(r.sourceSheet)}</td><td>${esc(r.studentName)}</td><td>${esc(r.phone)}</td><td>${money(r.totalFee)}</td><td>${money(r.totalPaid)}</td><td>${money(r.pending)}</td><td><button data-edit="${r.id}">Edit</button></td></tr>`).join("")||'<tr><td colspan="7">No records found.</td></tr>';
+ document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
+}
+$("search").oninput=renderRecords;$("sheetFilter").onchange=renderRecords;
+function openEditor(id){
+ editing=records.find(r=>r.id===id);if(!editing)return;
+ $("editor").style.display="";
+ const fixed=["sourceSheet","batch","course","studentName","phone","parentPhone","admissionNo","totalFee","totalPaid","pending"];
+ let html=fixed.map(k=>field(k,editing[k])).join("");
+ html+='<div class="field" style="grid-column:1/-1"><label>All original Excel fields (editable JSON)</label><textarea id="originalFields" rows="12" style="font-family:monospace">'+esc(JSON.stringify(editing.originalFields||{},null,2))+'</textarea></div>';
+ $("editFields").innerHTML=html;
+ $("editor").scrollIntoView({behavior:"smooth"});
+}
+function field(k,v){return `<div class="field"><label>${esc(k)}</label><input data-field="${k}" value="${esc(v??"")}" ${["totalFee","totalPaid","pending"].includes(k)?'type="number" step="0.01"':'type="text"'}></div>`;}
+$("saveEdit").onclick=async()=>{
+ if(!editing)return;
+ try{
+  const patch={};document.querySelectorAll("[data-field]").forEach(i=>{const k=i.dataset.field;patch[k]=["totalFee","totalPaid","pending"].includes(k)?num(i.value):i.value.trim();});
+  patch.originalFields=JSON.parse($("originalFields").value);
+  patch.updatedAt=new Date().toISOString();
+  await updateDoc(doc(db,"legacyFeeRecords",editing.id),patch);
+  $("editMessage").textContent="Updated successfully.";
+  await loadRecords();editing=records.find(r=>r.id===editing.id);if(editing)openEditor(editing.id);
+ }catch(e){$("editMessage").textContent="Update failed: "+e.message;}
+};
+$("deleteRecord").onclick=async()=>{
+ if(!editing||!confirm("Delete this legacy fee record permanently?"))return;
+ try{await deleteDoc(doc(db,"legacyFeeRecords",editing.id));$("editor").style.display="none";editing=null;await loadRecords();}catch(e){$("editMessage").textContent=e.message;}
+};
+$("cancelEdit").onclick=()=>{$("editor").style.display="none";editing=null;};
+onAuthStateChanged(auth,async user=>{
+ if(!user){location.replace("login.html");return;}
+ if(user.uid!==ADMIN_UID){await signOut(auth);location.replace("login.html");return;}
+ document.body.style.display="";
+ try{await loadRecords();}catch(e){$("recordRows").innerHTML=`<tr><td colspan="7">Could not load: ${esc(e.message)}</td></tr>`;}
+});
+</script>
+</body></html>
