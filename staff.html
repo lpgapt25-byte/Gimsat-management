@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LP GIMSAT Staff Management</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+.wrap{max-width:1200px;margin:auto;padding:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.field input,.field select,.field textarea,.search{padding:11px;border:1px solid #cbd5e1;border-radius:7px;width:100%;box-sizing:border-box}.field textarea{min-height:75px}.wide{grid-column:1/-1}.table-wrap{overflow-x:auto}.staff-table{width:100%;min-width:950px;border-collapse:collapse}.staff-table th,.staff-table td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.staff-table th{background:#183b56;color:white}.btn{border:0;border-radius:6px;padding:8px 11px;color:white;margin:2px;cursor:pointer}.primary{background:#1769aa}.green{background:#18864b}.red{background:#c62828}.gray{background:#555}.muted{color:#64748b}.profile{display:none;position:fixed;inset:0;background:#0009;z-index:9999;overflow:auto;padding:16px}.profile-box{max-width:650px;background:white;border-radius:10px;padding:22px;margin:25px auto}.profile-row{padding:9px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}#message{font-weight:bold;margin-top:12px}
+</style>
+</head>
+<body style="display:none">
+<header class="topbar"><div><h1>LP GIMSAT COLLEGE</h1><p>Staff Management System</p></div></header>
+<main class="wrap">
+<p><a href="./dashboard.html">← Back to Dashboard</a></p>
+<div class="welcome"><h2>Staff Management</h2><p>Register and manage college staff details</p></div>
+<section class="panel">
+<h2 id="formHeading">Staff Registration</h2>
+<form id="staffForm"><div class="grid">
+<div class="field"><label for="staffId">Staff ID *</label><input id="staffId" placeholder="Example: LPS001" required></div>
+<div class="field"><label for="name">Staff Name *</label><input id="name" required></div>
+<div class="field"><label for="department">Department *</label><select id="department" required><option value="">Select Department</option><option>Administration</option><option>Academic</option><option>Hotel Management</option><option>Aviation Hospitality</option><option>Logistics</option><option>Hospital Administration</option><option>Accounts</option><option>Placement</option><option>Other</option></select></div>
+<div class="field"><label for="designation">Designation *</label><input id="designation" placeholder="Example: Faculty / HOD / Accountant" required></div>
+<div class="field"><label for="phone">Phone Number *</label><input id="phone" type="tel" required></div>
+<div class="field"><label for="email">Email</label><input id="email" type="email"></div>
+<div class="field"><label for="joiningDate">Joining Date *</label><input id="joiningDate" type="date" required></div>
+<div class="field"><label for="status">Employment Status</label><select id="status"><option>Active</option><option>On Leave</option><option>Resigned</option></select></div>
+<div class="field"><label for="salary">Monthly Salary (₹)</label><input id="salary" type="number" min="0" step="0.01" placeholder="Optional"></div>
+<div class="field wide"><label for="address">Address</label><textarea id="address"></textarea></div>
+<div class="field wide"><button class="btn primary" id="saveBtn" type="submit">Save Staff</button><button class="btn gray" id="cancelBtn" type="button" style="display:none">Cancel Edit</button></div>
+</div></form><p id="message"></p>
+</section>
+<section class="panel">
+<h2>Staff Records</h2><input class="search" id="search" placeholder="Search by Staff ID, name, department, designation or phone">
+<p id="count" class="muted">Loading staff...</p><div class="table-wrap"><table class="staff-table"><thead><tr><th>Staff ID</th><th>Name</th><th>Department</th><th>Designation</th><th>Phone</th><th>Joining Date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"><tr><td colspan="8">Loading...</td></tr></tbody></table></div>
+</section>
+</main>
+<div class="profile" id="profile"><div class="profile-box"><h2>Staff Profile</h2><div id="profileBody"></div><button class="btn gray" id="profilePrint">Print Profile</button><button class="btn gray" id="closeProfile">Close</button></div></div>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,addDoc,getDocs,updateDoc,deleteDoc,doc,query,where,limit} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id);
+let currentUser=null,staff=[],editingId=null,selected=null;
+const fields=["staffId","name","department","designation","phone","email","joiningDate","status","salary","address"];
+function data(){const o={};fields.forEach(k=>o[k]=$(k).value.trim());return o}
+function reset(){$("staffForm").reset();editingId=null;$("formHeading").textContent="Staff Registration";$("saveBtn").textContent="Save Staff";$("cancelBtn").style.display="none"}
+async function load(){$("rows").innerHTML='<tr><td colspan="8">Loading...</td></tr>';try{const s=await getDocs(collection(db,"staff"));staff=s.docs.map(d=>({id:d.id,...d.data()}));render()}catch(e){$("rows").innerHTML='<tr><td colspan="8">Unable to load staff records.</td></tr>';$("message").textContent=e.message}}
+function render(){const term=$("search").value.trim().toLowerCase();const list=staff.filter(s=>[s.staffId,s.name,s.department,s.designation,s.phone].some(v=>String(v||"").toLowerCase().includes(term)));$("count").textContent="Showing "+list.length+" of "+staff.length+" staff";$("rows").innerHTML="";if(!list.length){$("rows").innerHTML='<tr><td colspan="8">No staff records found.</td></tr>';return}list.forEach(s=>{const tr=document.createElement("tr");[s.staffId,s.name,s.department,s.designation,s.phone,s.joiningDate,s.status].forEach(v=>{const td=document.createElement("td");td.textContent=v||"-";tr.appendChild(td)});const td=document.createElement("td");const b=(label,cls,fn)=>{const x=document.createElement("button");x.className="btn "+cls;x.textContent=label;x.type="button";x.onclick=fn;return x};td.append(b("View","green",()=>view(s)),b("Edit","primary",()=>edit(s)),b("Delete","red",()=>remove(s.id)));tr.appendChild(td);$("rows").appendChild(tr)})}
+function edit(s){editingId=s.id;fields.forEach(k=>$(k).value=s[k]||"");$("formHeading").textContent="Edit Staff Details";$("saveBtn").textContent="Update Staff";$("cancelBtn").style.display="inline-block";window.scrollTo({top:0,behavior:"smooth"})}
+async function remove(id){const s=staff.find(x=>x.id===id);if(!confirm("Delete staff record for "+(s?.name||"this staff member")+"?"))return;try{await deleteDoc(doc(db,"staff",id));$("message").textContent="Staff record deleted.";await load()}catch(e){$("message").textContent="Delete failed: "+e.message}}
+function view(s){selected=s;$("profileBody").innerHTML="";const labels={staffId:"Staff ID",name:"Staff Name",department:"Department",designation:"Designation",phone:"Phone",email:"Email",joiningDate:"Joining Date",status:"Employment Status",salary:"Monthly Salary",address:"Address"};fields.forEach(k=>{const row=document.createElement("div");row.className="profile-row";const label=document.createElement("strong");label.textContent=labels[k]+": ";const val=document.createElement("span");val.textContent=k==="salary"?(s[k]?"₹"+Number(s[k]).toLocaleString("en-IN"):"Not Provided"):(s[k]||"Not Provided");row.append(label,val);$("profileBody").appendChild(row)});$("profile").style.display="block"}
+$("staffForm").addEventListener("submit",async e=>{e.preventDefault();if(!currentUser||currentUser.uid!==ADMIN_UID)return;const d=data();if(["staffId","name","department","designation","phone","joiningDate"].some(k=>!d[k])){$("message").textContent="Please fill all required fields.";return}$("saveBtn").disabled=true;try{const q=query(collection(db,"staff"),where("staffId","==",d.staffId),limit(2));const snap=await getDocs(q);if(snap.docs.some(x=>x.id!==editingId)){$("message").textContent="Staff ID already exists.";return}if(editingId){await updateDoc(doc(db,"staff",editingId),d);$("message").textContent="Staff details updated successfully."}else{await addDoc(collection(db,"staff"),{...d,createdAt:new Date().toISOString()});$("message").textContent="Staff registered successfully."}reset();await load()}catch(err){$("message").textContent="Save failed: "+err.message}finally{$("saveBtn").disabled=false}});
+$("cancelBtn").onclick=reset;$("search").addEventListener("input",render);$("closeProfile").onclick=()=>$("profile").style.display="none";$("profile").onclick=e=>{if(e.target===$("profile"))$("profile").style.display="none"};
+$("profilePrint").onclick=()=>{if(!selected)return;const w=window.open("","_blank");if(!w){alert("Allow pop-ups to print.");return}const labels={staffId:"Staff ID",name:"Staff Name",department:"Department",designation:"Designation",phone:"Phone",email:"Email",joiningDate:"Joining Date",status:"Employment Status",salary:"Monthly Salary",address:"Address"};const esc=v=>String(v||"Not Provided").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const trs=fields.map(k=>'<tr><th>'+labels[k]+'</th><td>'+esc(k==="salary"&&selected[k]?"₹"+Number(selected[k]).toLocaleString("en-IN"):selected[k])+'</td></tr>').join("");w.document.write('<html><head><title>Staff Profile</title><style>body{font-family:Arial;padding:25px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ccc;padding:10px;text-align:left}th{background:#eee;width:35%}</style></head><body><h1>LP GIMSAT COLLEGE</h1><h2>Staff Profile</h2><table>'+trs+'</table><p style="text-align:right;margin-top:40px">Authorized Signature</p><script>window.onload=()=>window.print();<\\/script></body></html>');w.document.close()};
+onAuthStateChanged(auth,async user=>{if(!user){location.replace("./login.html");return}if(user.uid!==ADMIN_UID){await signOut(auth);location.replace("./login.html");return}currentUser=user;document.body.style.display="";await load()});
+</script>
+</body></html>
