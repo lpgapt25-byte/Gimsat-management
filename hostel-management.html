@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hostel Management | LP GIMSAT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172033;font:14px Arial,sans-serif}header{background:#172a43;color:#fff;padding:20px}header h2{margin:0 0 5px;font-size:21px}header p{margin:0;color:#dbe4ef}main{max-width:1200px;margin:20px auto;padding:0 12px}.hidden{display:none!important}.card{background:#fff;border:1px solid #e1e5eb;border-radius:10px;padding:17px;margin-bottom:15px}.tabs,.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}button{border:0;border-radius:6px;padding:10px 13px;background:#2457a7;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#edf1f6;color:#243247;border:1px solid #ccd4df}.danger{background:#b83232}.green{background:#16845b}.tab.active{background:#172a43;color:#fff}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}label{display:block;font-weight:700;font-size:12px;margin:0 0 5px;color:#475467}input,select,textarea{width:100%;padding:10px;border:1px solid #cbd2dc;border-radius:6px;font:14px Arial;background:white;color:#172033}textarea{min-height:65px;resize:vertical}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.stat{background:#f7f9fc;padding:12px;border-radius:7px;border:1px solid #edf0f4}.stat b{display:block;font-size:22px;margin-top:5px}.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:9px;margin:12px 0}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;font-size:12px;vertical-align:top}th{background:#f5f7fa;color:#475467}.notice{background:#eef5ff;padding:10px;border-radius:6px;margin-bottom:13px;color:#17417c}.muted{font-size:12px;color:#667085}.pill{display:inline-block;padding:4px 7px;border-radius:20px;background:#edf1f6;font-size:11px;font-weight:bold}.available{color:#087443}.occupied{color:#b42318}.formtitle{margin:0 0 15px;font-size:17px}@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr}}@media(max-width:430px){.grid{grid-template-columns:1fr}}@media print{header,.tabs,.no-print,.actions{display:none!important}body{background:#fff}main{margin:0}.card{border:0;padding:0}}
+</style></head>
+<body>
+<header><h2>LP GIMSAT — Hostel Management</h2><p>Hostel rooms, student allocation, check-in / check-out and fee records</p></header>
+<main>
+<div id="loading" class="card">Checking administrator access...</div>
+<div id="app" class="hidden">
+<div class="tabs no-print">
+<button class="tab active" data-tab="overview">Overview</button>
+<button class="tab secondary" data-tab="rooms">Rooms & Beds</button>
+<button class="tab secondary" data-tab="allocation">Student Allocation</button>
+<button class="tab secondary" data-tab="fees">Hostel Fees</button>
+<button class="tab secondary" data-tab="reports">Reports</button>
+<button id="logout" class="secondary">Logout</button>
+</div>
+<section id="overview" class="card">
+<h3 class="formtitle">Hostel Overview</h3>
+<div class="stats">
+<div class="stat">Total Rooms<b id="sRooms">0</b></div><div class="stat">Total Beds<b id="sBeds">0</b></div><div class="stat">Occupied Beds<b id="sOccupied">0</b></div><div class="stat">Available Beds<b id="sAvailable">0</b></div>
+</div>
+<div class="notice">Add room details first, then allocate students to available beds. Only one active allocation is allowed per student.</div>
+<div class="stats"><div class="stat">Active Hostel Students<b id="sStudents">0</b></div><div class="stat">Total Hostel Fees Received<b id="sPaid">₹0</b></div><div class="stat">Pending Hostel Fees<b id="sPending">₹0</b></div><div class="stat">Checked Out<b id="sOut">0</b></div></div>
+</section>
+<section id="rooms" class="card hidden">
+<h3 class="formtitle" id="roomHeading">Add Hostel Room</h3>
+<div class="grid">
+<div><label>Room Number *</label><input id="roomNo" placeholder="e.g. A-101"></div>
+<div><label>Block / Building</label><input id="block" placeholder="e.g. A Block"></div>
+<div><label>Floor</label><input id="floor" placeholder="Ground / First / 1"></div>
+<div><label>Room Type</label><select id="roomType"><option>Shared</option><option>Single</option><option>Double</option><option>Dormitory</option></select></div>
+<div><label>Bed Capacity *</label><input id="capacity" type="number" min="1" max="100" value="2"></div>
+<div><label>Monthly Hostel Fee (₹)</label><input id="roomFee" type="number" min="0" value="0"></div>
+<div><label>Gender / Category</label><select id="category"><option>Any</option><option>Male</option><option>Female</option></select></div>
+<div><label>Room Status</label><select id="roomStatus"><option>Active</option><option>Maintenance</option><option>Inactive</option></select></div>
+<div><label>Remarks</label><input id="roomRemarks" placeholder="Optional"></div>
+</div><div class="actions no-print"><button id="saveRoom">Save Room</button><button class="secondary" id="clearRoom">Clear</button><button class="secondary hidden" id="cancelRoom">Cancel Edit</button></div>
+<hr style="border:0;border-top:1px solid #e5e7eb;margin:18px 0">
+<h3 class="formtitle">Room Register</h3><div class="filters no-print"><input id="roomSearch" placeholder="Search room / block"><select id="roomFilter"><option value="">All Room Statuses</option><option>Active</option><option>Maintenance</option><option>Inactive</option></select><select id="roomTypeFilter"><option value="">All Room Types</option><option>Shared</option><option>Single</option><option>Double</option><option>Dormitory</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Room</th><th>Block / Floor</th><th>Type</th><th>Beds</th><th>Occupied</th><th>Monthly Fee</th><th>Status</th><th class="no-print">Actions</th></tr></thead><tbody id="roomsBody"></tbody></table></div>
+</section>
+<section id="allocation" class="card hidden">
+<h3 class="formtitle" id="allocHeading">Allocate Student to Hostel</h3>
+<div class="grid">
+<div><label>Student *</label><select id="student"><option value="">Select student</option></select></div>
+<div><label>Room *</label><select id="allocRoom"><option value="">Select room</option></select></div>
+<div><label>Bed Number / Label</label><input id="bed" placeholder="e.g. Bed 1"></div>
+<div><label>Check-in Date *</label><input id="checkin" type="date"></div>
+<div><label>Expected Check-out Date</label><input id="expectedOut" type="date"></div>
+<div><label>Monthly Fee (₹) *</label><input id="monthlyFee" type="number" min="0" value="0"></div>
+<div><label>Security Deposit (₹)</label><input id="deposit" type="number" min="0" value="0"></div>
+<div><label>Guardian / Parent Phone</label><input id="guardianPhone" placeholder="Phone number"></div>
+<div><label>Allocation Status</label><select id="allocStatus"><option>Active</option><option>Reserved</option></select></div>
+</div><p><label>Remarks</label><textarea id="allocRemarks"></textarea></p>
+<div class="actions no-print"><button id="saveAlloc">Save Allocation</button><button class="secondary" id="clearAlloc">Clear</button><button class="secondary hidden" id="cancelAlloc">Cancel Edit</button></div>
+<hr style="border:0;border-top:1px solid #e5e7eb;margin:18px 0"><h3 class="formtitle">Hostel Student Register</h3>
+<div class="filters no-print"><input id="allocSearch" placeholder="Search student / admission / room"><select id="allocStatusFilter"><option value="">All Allocation Statuses</option><option>Active</option><option>Reserved</option><option>Checked Out</option></select><select id="allocCourseFilter"><option value="">All Courses</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Student</th><th>Admission No.</th><th>Course / Batch</th><th>Room / Bed</th><th>Check-in</th><th>Monthly Fee</th><th>Status</th><th class="no-print">Actions</th></tr></thead><tbody id="allocBody"></tbody></table></div>
+</section>
+<section id="fees" class="card hidden">
+<h3 class="formtitle">Record Hostel Fee Payment</h3>
+<div class="grid">
+<div><label>Active Hostel Student *</label><select id="feeAlloc"><option value="">Select student</option></select></div>
+<div><label>Payment Date *</label><input id="payDate" type="date"></div>
+<div><label>Fee Month *</label><input id="feeMonth" type="month"></div>
+<div><label>Amount Paid (₹) *</label><input id="amount" type="number" min="1" step="0.01"></div>
+<div><label>Payment Method</label><select id="method"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option></select></div>
+<div><label>Reference / Receipt No.</label><input id="reference" placeholder="Optional"></div>
+</div><p><label>Remarks</label><textarea id="feeRemarks"></textarea></p><div class="actions no-print"><button id="savePayment">Save Payment</button></div>
+<hr style="border:0;border-top:1px solid #e5e7eb;margin:18px 0"><h3 class="formtitle">Hostel Fee Payment History</h3>
+<div class="filters no-print"><input id="feeSearch" placeholder="Search student / receipt / month"><select id="feeMethodFilter"><option value="">All Payment Methods</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option></select><select id="feeMonthFilter"><option value="">All Months</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Date</th><th>Student</th><th>Fee Month</th><th>Amount</th><th>Method</th><th>Reference</th><th class="no-print">Action</th></tr></thead><tbody id="feesBody"></tbody></table></div>
+</section>
+<section id="reports" class="card hidden">
+<h3 class="formtitle">Hostel Reports</h3><div class="actions no-print"><button class="secondary" id="printReport">Print Report</button><button class="secondary" id="exportRooms">Export Room Register CSV</button><button class="secondary" id="exportAlloc">Export Student Register CSV</button></div>
+<div class="tablewrap"><h4>Room Occupancy</h4><table><thead><tr><th>Room</th><th>Capacity</th><th>Occupied</th><th>Vacant</th><th>Status</th></tr></thead><tbody id="occupancyBody"></tbody></table></div>
+<div class="tablewrap" style="margin-top:18px"><h4>Active Hostel Students</h4><table><thead><tr><th>Student</th><th>Admission No.</th><th>Course</th><th>Room</th><th>Check-in</th><th>Monthly Fee</th></tr></thead><tbody id="reportStudents"></tbody></table></div>
+</section>
+</div></main>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,addDoc,updateDoc,deleteDoc,doc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2", $=id=>document.getElementById(id);
+let students=[],rooms=[],allocs=[],payments=[],editRoom=null,editAlloc=null;
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"₹"+(Number(n)||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+function active(a){return ["Active","Reserved"].includes(a.status)}
+function used(roomId,excludeId=""){return allocs.filter(a=>a.roomId===roomId&&a.id!==excludeId&&active(a)).length}
+function tab(t){["overview","rooms","allocation","fees","reports"].forEach(x=>$(x).classList.toggle("hidden",x!==t));document.querySelectorAll("[data-tab]").forEach(b=>{b.classList.toggle("active",b.dataset.tab===t);b.classList.toggle("secondary",b.dataset.tab!==t)});if(t==="reports")renderReports()}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+onAuthStateChanged(auth,async u=>{if(!u){location.href="login.html";return}if(u.uid!==ADMIN_UID){await signOut(auth);location.href="login.html";return}
+$("loading").classList.add("hidden");$("app").classList.remove("hidden");let d=new Date().toISOString().slice(0,10);$("checkin").value=d;$("payDate").value=d;$("feeMonth").value=d.slice(0,7);
+try{await refreshAll()}catch(e){alert("Hostel data loading error: "+e.message)}});
+$("logout").onclick=async()=>{await signOut(auth);location.href="login.html"};
+async function refreshAll(){let [s,r,a,p]=await Promise.all([getDocs(collection(db,"students")),getDocs(collection(db,"hostelRooms")),getDocs(collection(db,"hostelAllocations")),getDocs(collection(db,"hostelPayments"))]);students=s.docs.map(x=>({id:x.id,...x.data()}));rooms=r.docs.map(x=>({id:x.id,...x.data()}));allocs=a.docs.map(x=>({id:x.id,...x.data()}));payments=p.docs.map(x=>({id:x.id,...x.data()}));fillSelectors();renderRooms();renderAllocations();renderFees();renderOverview()}
+function fillSelectors(){
+$("student").innerHTML='<option value="">Select student</option>'+students.map(s=>`<option value="${esc(s.id)}">${esc(s.studentName||s.name)} — ${esc(s.admissionNo||"")}</option>`).join("");
+$("allocRoom").innerHTML='<option value="">Select room</option>'+rooms.filter(r=>r.status==="Active").map(r=>`<option value="${esc(r.id)}">${esc(r.roomNo)} (${Math.max(0,Number(r.capacity||0)-used(r.id))} vacant)</option>`).join("");
+$("allocCourseFilter").innerHTML='<option value="">All Courses</option>'+[...new Set(students.map(s=>s.course).filter(Boolean))].sort().map(c=>`<option>${esc(c)}</option>`).join("");
+$("feeAlloc").innerHTML='<option value="">Select student</option>'+allocs.filter(a=>a.status==="Active").map(a=>`<option value="${esc(a.id)}">${esc(a.studentName)} — ${esc(a.roomNo||"")}</option>`).join("");
+}
+function renderOverview(){let beds=rooms.reduce((n,r)=>n+(Number(r.capacity)||0),0),occupied=rooms.reduce((n,r)=>n+used(r.id),0);$("sRooms").textContent=rooms.length;$("sBeds").textContent=beds;$("sOccupied").textContent=occupied;$("sAvailable").textContent=Math.max(0,beds-occupied);$("sStudents").textContent=allocs.filter(a=>a.status==="Active").length;$("sPaid").textContent=money(payments.reduce((n,p)=>n+(Number(p.amount)||0),0));$("sPending").textContent=money(allocs.filter(a=>a.status==="Active").reduce((n,a)=>n+(Number(a.pendingAmount)||0),0));$("sOut").textContent=allocs.filter(a=>a.status==="Checked Out").length}
+$("saveRoom").onclick=async()=>{let roomNo=$("roomNo").value.trim(),capacity=Number($("capacity").value);if(!roomNo||!Number.isInteger(capacity)||capacity<1){alert("Enter room number and valid bed capacity.");return}if(rooms.some(r=>r.roomNo.toLowerCase()===roomNo.toLowerCase()&&r.id!==editRoom)){alert("This room number already exists.");return}if(editRoom&&capacity<used(editRoom)){alert("Capacity cannot be less than the currently allocated beds.");return}
+let data={roomNo,block:$("block").value.trim(),floor:$("floor").value.trim(),roomType:$("roomType").value,capacity,monthlyFee:Number($("roomFee").value)||0,category:$("category").value,status:$("roomStatus").value,remarks:$("roomRemarks").value.trim(),updatedAt:new Date().toISOString()};
+try{if(editRoom)await updateDoc(doc(db,"hostelRooms",editRoom),data);else{data.createdAt=new Date().toISOString();await addDoc(collection(db,"hostelRooms"),data)}resetRoom();await refreshAll();alert("Room saved successfully.")}catch(e){alert("Room save failed: "+e.message)}};
+function resetRoom(){editRoom=null;["roomNo","block","floor","roomRemarks"].forEach(x=>$(x).value="");$("capacity").value=2;$("roomFee").value=0;$("roomType").value="Shared";$("category").value="Any";$("roomStatus").value="Active";$("roomHeading").textContent="Add Hostel Room";$("saveRoom").textContent="Save Room";$("cancelRoom").classList.add("hidden")}
+$("clearRoom").onclick=resetRoom;$("cancelRoom").onclick=resetRoom;
+function renderRooms(){let q=$("roomSearch").value.toLowerCase(),st=$("roomFilter").value,ty=$("roomTypeFilter").value;let list=rooms.filter(r=>(!q||[r.roomNo,r.block,r.floor].join(" ").toLowerCase().includes(q))&&(!st||r.status===st)&&(!ty||r.roomType===ty));$("roomsBody").innerHTML=list.length?list.map(r=>`<tr><td>${esc(r.roomNo)}</td><td>${esc(r.block)} / ${esc(r.floor)}</td><td>${esc(r.roomType)}</td><td>${r.capacity}</td><td>${used(r.id)}</td><td>${money(r.monthlyFee)}</td><td>${esc(r.status)}</td><td class="no-print"><button class="secondary" data-re="${r.id}">Edit</button> <button class="danger" data-rd="${r.id}">Delete</button></td></tr>`).join(""):'<tr><td colspan="8">No rooms found.</td></tr>';$("roomsBody").querySelectorAll("[data-re]").forEach(b=>b.onclick=()=>editRoomRecord(rooms.find(r=>r.id===b.dataset.re)));$("roomsBody").querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>removeRoom(b.dataset.rd))}
+["roomSearch","roomFilter","roomTypeFilter"].forEach(x=>$(x).addEventListener(x==="roomSearch"?"input":"change",renderRooms));
+function editRoomRecord(r){editRoom=r.id;for(let [id,key] of [["roomNo","roomNo"],["block","block"],["floor","floor"],["roomType","roomType"],["capacity","capacity"],["roomFee","monthlyFee"],["category","category"],["roomStatus","status"],["roomRemarks","remarks"]])$(id).value=r[key]??"";$("roomHeading").textContent="Edit Hostel Room";$("saveRoom").textContent="Update Room";$("cancelRoom").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})}
+async function removeRoom(id){if(used(id)){alert("This room has active or reserved allocations. Check out / move students first.");return}if(!confirm("Delete this room?"))return;try{await deleteDoc(doc(db,"hostelRooms",id));await refreshAll()}catch(e){alert(e.message)}}
+$("student").onchange=()=>{let s=students.find(x=>x.id===$("student").value);$("guardianPhone").value=s?.parentPhone||""};
+$("allocRoom").onchange=()=>{let r=rooms.find(x=>x.id===$("allocRoom").value);if(r)$("monthlyFee").value=Number(r.monthlyFee)||0};
+$("saveAlloc").onclick=async()=>{let s=students.find(x=>x.id===$("student").value),r=rooms.find(x=>x.id===$("allocRoom").value),date=$("checkin").value;if(!s||!r||!date){alert("Select student, room and check-in date.");return}if(allocs.some(a=>a.studentId===s.id&&a.id!==editAlloc&&active(a))){alert("This student already has an active or reserved hostel allocation.");return}if(r.status!=="Active"){alert("Selected room is not active.");return}if(used(r.id,editAlloc)>=Number(r.capacity||0)){alert("No vacant bed is available in this room.");return}
+let data={studentId:s.id,studentName:s.studentName||s.name||"",admissionNo:s.admissionNo||"",course:s.course||"",batch:s.batch||"",roomId:r.id,roomNo:r.roomNo,bed:$("bed").value.trim(),checkinDate:date,expectedCheckoutDate:$("expectedOut").value,monthlyFee:Number($("monthlyFee").value)||0,securityDeposit:Number($("deposit").value)||0,guardianPhone:$("guardianPhone").value.trim(),status:$("allocStatus").value,remarks:$("allocRemarks").value.trim(),updatedAt:new Date().toISOString()};
+try{if(editAlloc)await updateDoc(doc(db,"hostelAllocations",editAlloc),data);else{data.createdAt=new Date().toISOString();data.checkoutDate="";data.pendingAmount=0;await addDoc(collection(db,"hostelAllocations"),data)}resetAlloc();await refreshAll();alert("Hostel allocation saved.")}catch(e){alert("Allocation failed: "+e.message)}};
+function resetAlloc(){editAlloc=null;["student","allocRoom","bed","expectedOut","guardianPhone","allocRemarks"].forEach(x=>$(x).value="");$("checkin").value=new Date().toISOString().slice(0,10);$("monthlyFee").value=0;$("deposit").value=0;$("allocStatus").value="Active";$("allocHeading").textContent="Allocate Student to Hostel";$("saveAlloc").textContent="Save Allocation";$("cancelAlloc").classList.add("hidden")}
+$("clearAlloc").onclick=resetAlloc;$("cancelAlloc").onclick=resetAlloc;
+function renderAllocations(){let q=$("allocSearch").value.toLowerCase(),st=$("allocStatusFilter").value,co=$("allocCourseFilter").value;let list=allocs.filter(a=>(!q||[a.studentName,a.admissionNo,a.roomNo,a.bed].join(" ").toLowerCase().includes(q))&&(!st||a.status===st)&&(!co||a.course===co));$("allocBody").innerHTML=list.length?list.map(a=>`<tr><td>${esc(a.studentName)}</td><td>${esc(a.admissionNo)}</td><td>${esc(a.course)} / ${esc(a.batch)}</td><td>${esc(a.roomNo)} / ${esc(a.bed)}</td><td>${esc(a.checkinDate)}</td><td>${money(a.monthlyFee)}</td><td>${esc(a.status)}</td><td class="no-print"><button class="secondary" data-ae="${a.id}">Edit</button> ${a.status==="Active"?`<button class="green" data-out="${a.id}">Check-out</button>`:""} <button class="danger" data-ad="${a.id}">Delete</button></td></tr>`).join(""):'<tr><td colspan="8">No hostel allocations found.</td></tr>';$("allocBody").querySelectorAll("[data-ae]").forEach(b=>b.onclick=()=>editAllocRecord(allocs.find(a=>a.id===b.dataset.ae)));$("allocBody").querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>checkout(b.dataset.out));$("allocBody").querySelectorAll("[data-ad]").forEach(b=>b.onclick=()=>removeAlloc(b.dataset.ad))}
+["allocSearch","allocStatusFilter","allocCourseFilter"].forEach(x=>$(x).addEventListener(x==="allocSearch"?"input":"change",renderAllocations));
+function editAllocRecord(a){editAlloc=a.id;$("student").value=a.studentId;$("allocRoom").value=a.roomId;$("bed").value=a.bed||"";$("checkin").value=a.checkinDate||"";$("expectedOut").value=a.expectedCheckoutDate||"";$("monthlyFee").value=a.monthlyFee||0;$("deposit").value=a.securityDeposit||0;$("guardianPhone").value=a.guardianPhone||"";$("allocStatus").value=a.status;$("allocRemarks").value=a.remarks||"";$("allocHeading").textContent="Edit Hostel Allocation";$("saveAlloc").textContent="Update Allocation";$("cancelAlloc").classList.remove("hidden");tab("allocation")}
+async function checkout(id){let a=allocs.find(x=>x.id===id);if(!a||!confirm(`Check out ${a.studentName}?`))return;let d=prompt("Enter check-out date (YYYY-MM-DD)",new Date().toISOString().slice(0,10));if(!d)return;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)){alert("Use YYYY-MM-DD format.");return}try{await updateDoc(doc(db,"hostelAllocations",id),{status:"Checked Out",checkoutDate:d,updatedAt:new Date().toISOString()});await refreshAll()}catch(e){alert(e.message)}}
+async function removeAlloc(id){if(!confirm("Delete this hostel allocation record?"))return;try{await deleteDoc(doc(db,"hostelAllocations",id));await refreshAll()}catch(e){alert(e.message)}}
+$("savePayment").onclick=async()=>{let a=allocs.find(x=>x.id===$("feeAlloc").value),amount=Number($("amount").value);if(!a||!$("payDate").value||!$("feeMonth").value||!Number.isFinite(amount)||amount<=0){alert("Select a student and enter valid payment details.");return}let data={allocationId:a.id,studentId:a.studentId,studentName:a.studentName,admissionNo:a.admissionNo||"",roomNo:a.roomNo||"",paymentDate:$("payDate").value,feeMonth:$("feeMonth").value,amount,method:$("method").value,reference:$("reference").value.trim(),remarks:$("feeRemarks").value.trim(),createdAt:new Date().toISOString(),createdBy:auth.currentUser?.uid||""};try{await addDoc(collection(db,"hostelPayments"),data);$("amount").value="";$("reference").value="";$("feeRemarks").value="";await refreshAll();alert("Hostel fee payment saved.")}catch(e){alert("Payment save failed: "+e.message)}};
+function renderFees(){let q=$("feeSearch").value.toLowerCase(),m=$("feeMethodFilter").value,month=$("feeMonthFilter").value;let list=payments.filter(p=>(!q||[p.studentName,p.admissionNo,p.reference,p.feeMonth].join(" ").toLowerCase().includes(q))&&(!m||p.method===m)&&(!month||p.feeMonth===month));let old=month;$("feeMonthFilter").innerHTML='<option value="">All Months</option>'+[...new Set(payments.map(p=>p.feeMonth).filter(Boolean))].sort().reverse().map(x=>`<option>${esc(x)}</option>`).join("");$("feeMonthFilter").value=old;$("feesBody").innerHTML=list.length?list.sort((a,b)=>(b.paymentDate||"").localeCompare(a.paymentDate||"")).map(p=>`<tr><td>${esc(p.paymentDate)}</td><td>${esc(p.studentName)}</td><td>${esc(p.feeMonth)}</td><td>${money(p.amount)}</td><td>${esc(p.method)}</td><td>${esc(p.reference)}</td><td class="no-print"><button class="danger" data-pd="${p.id}">Delete</button></td></tr>`).join(""):'<tr><td colspan="7">No fee payments found.</td></tr>';$("feesBody").querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>deletePayment(b.dataset.pd))}
+["feeSearch","feeMethodFilter","feeMonthFilter"].forEach(x=>$(x).addEventListener(x==="feeSearch"?"input":"change",renderFees));
+async function deletePayment(id){if(!confirm("Delete this payment record?"))return;try{await deleteDoc(doc(db,"hostelPayments",id));await refreshAll()}catch(e){alert(e.message)}}
+function renderReports(){$("occupancyBody").innerHTML=rooms.map(r=>`<tr><td>${esc(r.roomNo)}</td><td>${r.capacity}</td><td>${used(r.id)}</td><td>${Math.max(0,Number(r.capacity||0)-used(r.id))}</td><td>${esc(r.status)}</td></tr>`).join("")||'<tr><td colspan="5">No rooms added.</td></tr>';$("reportStudents").innerHTML=allocs.filter(a=>a.status==="Active").map(a=>`<tr><td>${esc(a.studentName)}</td><td>${esc(a.admissionNo)}</td><td>${esc(a.course)}</td><td>${esc(a.roomNo)}</td><td>${esc(a.checkinDate)}</td><td>${money(a.monthlyFee)}</td></tr>`).join("")||'<tr><td colspan="6">No active hostel students.</td></tr>'}
+$("printReport").onclick=()=>window.print();
+function downloadCsv(name,rows){let csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+$("exportRooms").onclick=()=>downloadCsv("GIMSAT_Hostel_Rooms.csv",[["Room","Block","Floor","Type","Capacity","Occupied","Monthly Fee","Status"],...rooms.map(r=>[r.roomNo,r.block,r.floor,r.roomType,r.capacity,used(r.id),r.monthlyFee,r.status])]);
+$("exportAlloc").onclick=()=>downloadCsv("GIMSAT_Hostel_Students.csv",[["Student","Admission No","Course","Batch","Room","Bed","Check-in","Expected Checkout","Monthly Fee","Status"],...allocs.map(a=>[a.studentName,a.admissionNo,a.course,a.batch,a.roomNo,a.bed,a.checkinDate,a.expectedCheckoutDate,a.monthlyFee,a.status])]);
+</script></body></html>
