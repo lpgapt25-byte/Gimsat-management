@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Communication & Notice Management | LP GIMSAT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172033;font:14px Arial,sans-serif}header{background:#14243b;color:#fff;padding:20px}header h1{margin:0 0 5px;font-size:22px}header p{margin:0;color:#cbd5e1}main{max-width:1150px;margin:20px auto;padding:0 14px}.bar,.panel,.stat{background:#fff;border:1px solid #e3e7ee;border-radius:12px}.bar{padding:12px;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}button{border:0;border-radius:7px;padding:10px 13px;background:#2457a7;color:#fff;font-weight:600;cursor:pointer}.secondary{background:#e9eef6;color:#24344b}.danger{background:#b83242}.green{background:#16845b}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.stat{padding:14px}.stat small{color:#667085}.stat strong{display:block;font-size:22px;margin-top:6px}.panel{padding:16px;margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}label{display:block;font-size:12px;font-weight:600;color:#475467;margin-bottom:5px}input,select,textarea{width:100%;padding:10px;border:1px solid #cbd2dc;border-radius:7px;font:14px Arial;background:white}textarea{min-height:110px;resize:vertical}.wide{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:800px}th,td{padding:10px;border-bottom:1px solid #e6e9ef;text-align:left;vertical-align:top}th{background:#f0f3f8;font-size:12px;color:#475467}.muted{color:#667085}.hidden{display:none!important}.small{padding:6px 8px;font-size:12px}.pill{background:#edf2f7;border-radius:20px;padding:4px 8px;font-size:11px}.notice-card{border:1px solid #e3e7ee;border-radius:9px;padding:13px;margin:9px 0}.notice-card h3{margin:7px 0;font-size:16px}.notice-card p{white-space:pre-wrap;margin:8px 0}.notice-meta{font-size:12px;color:#667085}.urgent{border-left:4px solid #b83242}.#message{margin-top:10px;color:#667085}#message{margin-top:10px;color:#667085}@media(max-width:700px){.grid,.filters{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}}@media(max-width:430px){.grid,.filters{grid-template-columns:1fr}}@media print{.bar,.actions,.filters,form{display:none!important}body{background:white}main{margin:0}}
+</style></head>
+<body>
+<header><h1>LP GIMSAT — Communication & Notice Management</h1><p>Notices • Circulars • Events • Announcements</p></header>
+<main id="app" class="hidden">
+<div class="bar"><button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button><button class="secondary" id="refresh">Refresh</button><button class="secondary" onclick="window.print()">Print</button><button class="danger" id="logout">Logout</button></div>
+<div class="stats"><div class="stat"><small>Total Notices</small><strong id="total">0</strong></div><div class="stat"><small>Published</small><strong id="published">0</strong></div><div class="stat"><small>Drafts</small><strong id="drafts">0</strong></div><div class="stat"><small>Expired</small><strong id="expired">0</strong></div></div>
+<section class="panel"><h2 id="formTitle">Create Notice / Circular</h2>
+<form id="noticeForm"><input type="hidden" id="editId">
+<div class="grid">
+<div><label>Notice Type *</label><select id="type" required><option>General Notice</option><option>Academic Circular</option><option>Fee Reminder</option><option>Examination Notice</option><option>Hostel Notice</option><option>Placement Notice</option><option>Event Announcement</option><option>Staff Circular</option><option>Holiday Notice</option><option>Other</option></select></div>
+<div><label>Audience *</label><select id="audience" required><option>All</option><option>Students</option><option>Staff</option><option>Parents</option><option>Specific Course / Batch</option></select></div>
+<div><label>Course / Batch (if applicable)</label><input id="target" placeholder="e.g. AHM MAY 2026"></div>
+<div class="wide"><label>Notice Title *</label><input id="title" required placeholder="Enter notice heading"></div>
+<div><label>Publish Date *</label><input id="publishDate" type="date" required></div>
+<div><label>Valid Until</label><input id="validUntil" type="date"></div>
+<div><label>Priority</label><select id="priority"><option>Normal</option><option>Important</option><option>Urgent</option></select></div>
+<div class="wide"><label>Notice Content *</label><textarea id="content" required placeholder="Write the complete notice here..."></textarea></div>
+<div><label>Issued By</label><input id="issuedBy" placeholder="Principal / Administration"></div>
+<div><label>Reference Number</label><input id="reference" placeholder="Optional"></div>
+<div><label>Status *</label><select id="status"><option>Draft</option><option>Published</option></select></div>
+</div><div class="actions"><button type="submit" id="save">Save Notice</button><button type="button" class="secondary" id="clear">Clear</button></div><div id="message"></div>
+</form></section>
+<section class="panel"><h2>Notice Register</h2>
+<div class="filters"><div><label>Type</label><select id="filterType"><option value="">All Types</option></select></div><div><label>Audience</label><select id="filterAudience"><option value="">All</option><option>All</option><option>Students</option><option>Staff</option><option>Parents</option><option>Specific Course / Batch</option></select></div><div><label>Status</label><select id="filterStatus"><option value="">All</option><option>Draft</option><option>Published</option></select></div><div><label>Search</label><input id="search" placeholder="Search title or content"></div></div>
+<div id="noticeList"></div>
+</section>
+</main><div id="loading" style="text-align:center;padding:35px">Checking administrator access…</div>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,addDoc,updateDoc,deleteDoc,doc,query,orderBy} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2", $=id=>document.getElementById(id);
+let notices=[],editing=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function say(t,bad=false){$("message").textContent=t;$("message").style.color=bad?"#b83242":"#16845b";}
+function today(){return new Date().toISOString().slice(0,10)}
+onAuthStateChanged(auth,async u=>{if(!u){location.href="login.html";return}if(u.uid!==ADMIN_UID){await signOut(auth);location.href="login.html";return}$("loading").classList.add("hidden");$("app").classList.remove("hidden");$("publishDate").value=today();await load()});
+async function load(){try{const s=await getDocs(query(collection(db,"institutionNotices"),orderBy("publishDate","desc")));notices=s.docs.map(d=>({id:d.id,...d.data()}));render()}catch(e){say("Could not load notices: "+e.message,true)}}
+function render(){
+ const exp=notices.filter(n=>n.validUntil&&n.validUntil<today()).length;
+ $("total").textContent=notices.length;$("published").textContent=notices.filter(n=>n.status==="Published").length;$("drafts").textContent=notices.filter(n=>n.status==="Draft").length;$("expired").textContent=exp;
+ const types=[...new Set(notices.map(n=>n.type).filter(Boolean))];$("filterType").innerHTML='<option value="">All Types</option>'+types.map(t=>`<option>${esc(t)}</option>`).join("");
+ const type=$("filterType").value,aud=$("filterAudience").value,status=$("filterStatus").value,q=$("search").value.toLowerCase();
+ const list=notices.filter(n=>(!type||n.type===type)&&(!aud||n.audience===aud)&&(!status||n.status===status)&&(!q||[n.title,n.content,n.target,n.reference].join(" ").toLowerCase().includes(q)));
+ $("noticeList").innerHTML=list.map(n=>`<article class="notice-card ${n.priority==="Urgent"?"urgent":""}"><div class="notice-meta">${esc(n.type)} · ${esc(n.audience)}${n.target?" · "+esc(n.target):""} · ${esc(n.publishDate||"")}</div><h3>${esc(n.title)}</h3><p>${esc(n.content)}</p><div class="notice-meta">Priority: ${esc(n.priority)} · Status: ${esc(n.status)} · Issued by: ${esc(n.issuedBy||"—")}${n.reference?" · Ref: "+esc(n.reference):""}${n.validUntil?" · Valid until: "+esc(n.validUntil):""}</div><div class="actions"><button class="small secondary" data-edit="${n.id}">Edit</button><button class="small secondary" data-print="${n.id}">Print Notice</button><button class="small danger" data-del="${n.id}">Delete</button></div></article>`).join("")||'<p class="muted">No notices found.</p>';
+ $("noticeList").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>edit(b.dataset.edit));$("noticeList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>remove(b.dataset.del));$("noticeList").querySelectorAll("[data-print]").forEach(b=>b.onclick=()=>printOne(b.dataset.print));
+}
+["filterType","filterAudience","filterStatus","search"].forEach(id=>$(id).addEventListener("input",render));
+$("noticeForm").onsubmit=async e=>{e.preventDefault();const data={type:$("type").value,audience:$("audience").value,target:$("target").value.trim(),title:$("title").value.trim(),publishDate:$("publishDate").value,validUntil:$("validUntil").value,priority:$("priority").value,content:$("content").value.trim(),issuedBy:$("issuedBy").value.trim(),reference:$("reference").value.trim(),status:$("status").value,updatedAt:new Date().toISOString()};
+try{$("save").disabled=true;if(editing){await updateDoc(doc(db,"institutionNotices",editing),data);say("Notice updated.");}else{data.createdAt=new Date().toISOString();await addDoc(collection(db,"institutionNotices"),data);say("Notice saved.");}reset();await load();}catch(err){say("Save failed: "+err.message,true)}finally{$("save").disabled=false;$("save").textContent=editing?"Update Notice":"Save Notice";}};
+function reset(){$("noticeForm").reset();editing=null;$("publishDate").value=today();$("formTitle").textContent="Create Notice / Circular";$("save").textContent="Save Notice";}
+$("clear").onclick=reset;
+function edit(id){const n=notices.find(x=>x.id===id);if(!n)return;editing=id;for(const k of ["type","audience","target","title","publishDate","validUntil","priority","content","issuedBy","reference","status"])$(k).value=n[k]||"";$("formTitle").textContent="Edit Notice";$("save").textContent="Update Notice";window.scrollTo({top:0,behavior:"smooth"});}
+async function remove(id){if(!confirm("Delete this notice permanently?"))return;try{await deleteDoc(doc(db,"institutionNotices",id));await load()}catch(e){say("Delete failed: "+e.message,true)}}
+function printOne(id){const n=notices.find(x=>x.id===id);if(!n)return;const w=window.open("","_blank");if(!w){alert("Allow pop-ups to print the notice.");return}w.document.write(`<html><head><title>${esc(n.title)}</title><style>body{font:16px Arial;margin:45px;color:#111}h1{text-align:center;font-size:22px}h2{text-align:center;font-size:19px;margin-top:40px}p{white-space:pre-wrap;line-height:1.7}.meta{font-size:13px;color:#555;margin:20px 0}.sign{margin-top:55px;text-align:right}</style></head><body><h1>LP GIMSAT, KOZHIKODE</h1><h2>${esc(n.title)}</h2><div class="meta">Date: ${esc(n.publishDate)} &nbsp; Reference: ${esc(n.reference||"—")}<br>To: ${esc(n.audience)} ${esc(n.target||"")}</div><p>${esc(n.content)}</p><div class="sign">${esc(n.issuedBy||"Administration")}<br>Authorised Signatory</div><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}
+$("refresh").onclick=load;$("logout").onclick=()=>signOut(auth);
+</script></body></html>
