@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Staff Dashboard | LP GIMSAT</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#1e293b}
+header{background:#172554;color:white;padding:18px}
+header h2{margin:0}
+header p{margin:6px 0 0;color:#cbd5e1;font-size:13px}
+.container{max-width:1000px;margin:20px auto;padding:15px}
+.profile,.modules{background:white;padding:20px;border-radius:12px;margin-bottom:18px;box-shadow:0 3px 14px #0000000d}
+.profile h3,.modules h3{margin-top:0;color:#172554}
+#staffName{font-size:20px;font-weight:bold}
+#staffRole{color:#64748b;margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.module{padding:17px;border:1px solid #dbe3ee;border-radius:9px;background:#f8fafc}
+.module strong{display:block;margin-bottom:8px}
+.module a{color:#1d4ed8;text-decoration:none;font-size:14px;font-weight:bold}
+button{background:#b91c1c;color:white;border:0;border-radius:7px;padding:12px 18px;font-weight:bold;cursor:pointer}
+#status{padding:12px;color:#475569}
+</style>
+</head>
+<body>
+
+<header>
+<h2>LP GIMSAT COLLEGE</h2>
+<p>Staff Management Portal</p>
+</header>
+
+<div class="container">
+
+<div class="profile">
+<h3>Staff Profile</h3>
+<div id="staffName">Loading...</div>
+<div id="staffRole"></div>
+<div id="staffEmail"></div>
+</div>
+
+<div class="modules">
+<h3>My Assigned Modules</h3>
+<div id="moduleGrid" class="grid"></div>
+<div id="status">Verifying access...</div>
+</div>
+
+<button id="logoutBtn">Logout</button>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+ doc,getDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const moduleDetails={
+ students:{name:"Student Management",url:"students/students.html"},
+ fees:{name:"Fee Management",url:"fee-management.html"},
+ accounts:{name:"Accounts",url:"accounts.html"},
+ attendance:{name:"Attendance",url:"attendance.html"},
+ staff:{name:"Staff Management",url:"staff-management.html"},
+ exams:{name:"Examinations",url:"examinations.html"},
+ timetable:{name:"Timetable",url:"timetable.html"},
+ hostel:{name:"Hostel Management",url:"hostel-management.html"},
+ library:{name:"Library",url:"library.html"},
+ inventory:{name:"Inventory",url:"inventory.html"},
+ transport:{name:"Transport",url:"transport.html"},
+ placement:{name:"Placement",url:"placement.html"},
+ certificates:{name:"Certificates",url:"certificates.html"},
+ notices:{name:"Notices",url:"notices.html"}
+};
+
+const statusBox=document.getElementById("status");
+const grid=document.getElementById("moduleGrid");
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("./login.html");
+  return;
+ }
+
+ try{
+  const snap=await getDoc(doc(db,"userRoles",user.uid));
+
+  if(!snap.exists()){
+   await signOut(auth);
+   location.replace("./login.html");
+   return;
+  }
+
+  const staff=snap.data();
+
+  if(staff.active!==true ||
+     !Array.isArray(staff.permissions)){
+   await signOut(auth);
+   location.replace("./login.html");
+   return;
+  }
+
+  document.getElementById("staffName").textContent=
+   staff.name||"Staff";
+
+  document.getElementById("staffRole").textContent=
+   "Role: "+(staff.role||"Staff");
+
+  document.getElementById("staffEmail").textContent=
+   staff.email||user.email||"";
+
+  grid.innerHTML="";
+
+  staff.permissions.forEach(permission=>{
+   const item=moduleDetails[permission];
+   if(!item)return;
+
+   const card=document.createElement("div");
+   card.className="module";
+
+   const title=document.createElement("strong");
+   title.textContent=item.name;
+
+   const link=document.createElement("a");
+   link.href=item.url;
+   link.textContent="Open Module";
+
+   card.append(title,link);
+   grid.appendChild(card);
+  });
+
+  statusBox.textContent=
+   grid.children.length
+   ? "Your assigned modules are displayed above."
+   : "No modules have been assigned. Contact Admin.";
+
+ }catch(error){
+  statusBox.textContent="Unable to verify staff access: "+error.message;
+ }
+});
+
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+ try{
+  await signOut(auth);
+  location.replace("./login.html");
+ }catch(error){
+  alert("Logout failed: "+error.message);
+ }
+});
+</script>
+</body>
+</html>
