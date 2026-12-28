@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIMSAT Bulk Student Import</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+body{font-family:Arial,sans-serif} main{max-width:1200px;margin:24px auto;padding:0 14px}
+.panel{background:#fff;padding:20px;margin:18px 0;border-radius:10px;box-shadow:0 2px 8px #0001}
+button{padding:11px 16px;border:0;border-radius:6px;background:#183b56;color:#fff;margin:6px 6px 6px 0}
+button:disabled{opacity:.5} input[type=file]{display:block;margin:14px 0}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:850px}
+th,td{padding:9px;border:1px solid #ddd;text-align:left}th{background:#183b56;color:#fff}
+#status{font-weight:bold;margin-top:12px}.muted{color:#555}
+</style>
+</head>
+<body style="display:none">
+<header class="topbar"><div><h1>LP GIMSAT COLLEGE</h1><p>Bulk Student Import</p></div></header>
+<main>
+<p><a href="students.html">← Back to Student Management</a></p>
+<section class="panel">
+<h2>Import Students from Sheet1 CSV</h2>
+<p class="muted">Choose the prepared CSV file. The system checks existing records and skips likely duplicates. Review the preview before importing.</p>
+<input type="file" id="csvFile" accept=".csv,text/csv">
+<button id="previewBtn" type="button">Check & Preview</button>
+<button id="importBtn" type="button" disabled>Import New Students</button>
+<p id="status" role="status"></p>
+<div id="summary"></div>
+</section>
+<section class="panel" id="previewPanel" style="display:none">
+<h2>Import Preview</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Admission No.</th><th>Name</th><th>Course</th><th>Batch</th><th>Phone</th><th>Admission Date</th><th>Status</th></tr></thead>
+<tbody id="previewRows"></tbody>
+</table></div>
+</section>
+</main>
+<script type="module">
+import {auth,db} from "../firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,addDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const fileInput=document.getElementById("csvFile");
+const previewBtn=document.getElementById("previewBtn");
+const importBtn=document.getElementById("importBtn");
+const statusEl=document.getElementById("status");
+const summary=document.getElementById("summary");
+const previewRows=document.getElementById("previewRows");
+const previewPanel=document.getElementById("previewPanel");
+let currentUser=null, allStudents=[], candidates=[];
+
+function parseCSV(text){
+ const rows=[];let row=[],cell="",quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(ch==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
+  else if(ch===","&&!quoted){row.push(cell);cell="";}
+  else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell="";}
+  else cell+=ch;
+ }
+ row.push(cell);if(row.some(v=>v.trim()))rows.push(row);return rows;
+}
+const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
+function dateOnly(v){
+ const s=String(v??"").trim();if(!s)return "";
+ const m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+ if(m)return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+ const d=new Date(s);if(Number.isNaN(d.getTime()))return "";
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function isDuplicate(s, seen){
+ const sameNameBatch=allStudents.some(old=>{
+  if(norm(old.admissionNo)===norm(s.admissionNo))return true;
+  if(norm(old.studentName)!==norm(s.studentName)||norm(old.batch)!==norm(s.batch))return false;
+  return !norm(old.phone)||!norm(s.phone)||norm(old.phone)===norm(s.phone);
+ });
+ const key=[norm(s.studentName),norm(s.batch),norm(s.phone)].join("|");
+ return sameNameBatch||seen.has(key);
+}
+previewBtn.addEventListener("click",async()=>{
+ importBtn.disabled=true;candidates=[];summary.textContent="";previewRows.innerHTML="";previewPanel.style.display="none";
+ const file=fileInput.files?.[0];if(!file){statusEl.textContent="Please select the CSV file.";return;}
+ try{
+  const parsed=parseCSV((await file.text()).replace(/^\uFEFF/,""));
+  if(parsed.length<2)throw new Error("No student rows found.");
+  const headers=parsed[0].map(v=>v.trim());
+  const required=["admissionNo","studentName","course","batch","phone","admissionDate"];
+  const missing=required.filter(h=>!headers.includes(h));if(missing.length)throw new Error("Missing columns: "+missing.join(", "));
+  const idx=h=>headers.indexOf(h), get=(r,h)=>idx(h)<0?"":String(r[idx(h)]??"").trim();
+  const rows=parsed.slice(1).map(r=>({
+   admissionNo:get(r,"admissionNo"),studentName:get(r,"studentName"),course:get(r,"course"),batch:get(r,"batch"),
+   phone:get(r,"phone").replace(/\.0$/,""),parentPhone:get(r,"parentPhone").replace(/\.0$/,""),
+   admissionDate:dateOnly(get(r,"admissionDate")),academicYearStartDate:dateOnly(get(r,"academicYearStartDate")),
+   address:get(r,"address"),
+   documents:{sslc:get(r,"sslc"),plusTwo:get(r,"plusTwo"),tc:get(r,"tc"),pcc:get(r,"pcc"),affidavit:get(r,"affidavit")}
+  })).filter(s=>s.studentName&&s.course&&s.batch);
+  const seen=new Set();
+  rows.forEach(s=>{s.duplicate=isDuplicate(s,seen);seen.add([norm(s.studentName),norm(s.batch),norm(s.phone)].join("|"));});
+  candidates=rows.filter(s=>!s.duplicate);
+  previewRows.innerHTML=rows.map(s=>`<tr><td>${esc(s.admissionNo)}</td><td>${esc(s.studentName)}</td><td>${esc(s.course)}</td><td>${esc(s.batch)}</td><td>${esc(s.phone)}</td><td>${esc(s.admissionDate)}</td><td>${s.duplicate?"Duplicate — Skip":"Ready"}</td></tr>`).join("");
+  previewPanel.style.display="block";
+  summary.textContent=`Valid records: ${rows.length} | Duplicates to skip: ${rows.length-candidates.length} | Ready to import: ${candidates.length}`;
+  importBtn.disabled=!candidates.length;
+  statusEl.textContent="Preview ready. Check the list before importing.";
+ }catch(e){statusEl.textContent="CSV error: "+e.message;}
+});
+importBtn.addEventListener("click",async()=>{
+ if(!currentUser||currentUser.uid!==ADMIN_UID){statusEl.textContent="Admin authentication required.";return;}
+ if(!candidates.length)return;
+ if(!confirm(`Import ${candidates.length} new students? Duplicate records will be skipped.`))return;
+ importBtn.disabled=true;previewBtn.disabled=true;let added=0,failed=0;
+ for(const s of candidates){
+  try{
+   await addDoc(collection(db,"students"),{
+    admissionNo:s.admissionNo,studentName:s.studentName,course:s.course,batch:s.batch,phone:s.phone,
+    parentPhone:s.parentPhone,admissionDate:s.admissionDate,academicYearStartDate:s.academicYearStartDate,
+    address:s.address,documents:s.documents,createdAt:new Date().toISOString(),
+    importedFrom:"Students register.xlsx - Sheet1"
+   });added++;
+  }catch(e){console.error("Student import error",e);failed++;}
+  statusEl.textContent=`Importing... Added: ${added} | Failed: ${failed}`;
+ }
+ statusEl.textContent=`Import completed. Added: ${added} | Failed: ${failed} | Duplicates skipped: ${allStudents.length? "as previewed":" "}`;
+ candidates=[];previewBtn.disabled=false;
+});
+onAuthStateChanged(auth,async user=>{
+ if(!user){location.replace("../login.html");return;}
+ if(user.uid!==ADMIN_UID){await signOut(auth);location.replace("../login.html");return;}
+ currentUser=user;document.body.style.display="";
+ try{const snap=await getDocs(collection(db,"students"));allStudents=snap.docs.map(d=>({id:d.id,...d.data()}));}
+ catch(e){statusEl.textContent="Could not load existing students for duplicate checking: "+e.message;previewBtn.disabled=true;}
+});
+</script>
+</body>
+</html>
