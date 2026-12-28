@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Accounts & Expense Management | LP GIMSAT</title>
+<style>
+:root{--ink:#172033;--muted:#667085;--line:#e5e7eb;--bg:#f5f7fb;--navy:#14243b;--blue:#2457a7;--green:#16845b;--red:#c43d4b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:20px 22px}header h1{margin:0 0 5px;font-size:22px}header p{margin:0;color:#cbd5e1}
+main{max-width:1200px;margin:20px auto;padding:0 14px}.toolbar,.tabs,.panel,.stat{background:#fff;border:1px solid var(--line);border-radius:12px}
+.toolbar{padding:13px;display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+button{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+button.secondary{background:#e9eef6;color:#22324a}button.danger{background:#b83242}button.green{background:var(--green)}
+.tabs{padding:7px;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{background:transparent;color:#344054}.tab.active{background:var(--navy);color:#fff}
+.panel{padding:17px;margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.stat{padding:15px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:22px;margin-top:7px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-weight:600;font-size:12px;color:#475467;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cfd5df;border-radius:7px;background:#fff;font:14px Arial}
+textarea{min-height:70px;resize:vertical}.field{min-width:0}.wide{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}th{background:#f1f4f8;color:#475467;font-size:12px}
+.income{color:var(--green);font-weight:700}.expense{color:var(--red);font-weight:700}.muted{color:var(--muted)}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.hidden{display:none!important}.pill{padding:4px 8px;border-radius:20px;background:#eef2f7;font-size:11px}
+#notice{margin:10px 0;color:var(--muted)}.smallbtn{padding:6px 9px;font-size:12px}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}.grid,.filters{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+@media(max-width:430px){.grid,.filters{grid-template-columns:1fr}header h1{font-size:19px}}
+@media print{header,.toolbar,.tabs,.actions,.filters,.no-print{display:none!important}body{background:#fff}main{margin:0;max-width:none}.panel,.stat{border:0}.stats{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>LP GIMSAT — Accounts & Expense Management</h1><p>Income • Expenses • Cashbook • Financial Reports</p></header>
+<main id="app" class="hidden">
+<div class="toolbar">
+<button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button>
+<button class="secondary" id="refreshBtn">Refresh</button>
+<button class="secondary" onclick="window.print()">Print Current View</button>
+<button class="danger" id="logoutBtn">Logout</button>
+</div>
+<div class="stats">
+<div class="stat"><small>Total Income</small><strong id="totalIncome">₹0.00</strong></div>
+<div class="stat"><small>Total Expenses</small><strong id="totalExpense">₹0.00</strong></div>
+<div class="stat"><small>Net Balance</small><strong id="netBalance">₹0.00</strong></div>
+<div class="stat"><small>Transactions</small><strong id="totalCount">0</strong></div>
+</div>
+<div class="tabs no-print">
+<button class="tab active" data-tab="entry">Add Transaction</button>
+<button class="tab" data-tab="ledger">Cashbook / Ledger</button>
+<button class="tab" data-tab="reports">Reports</button>
+<button class="tab" data-tab="settings">Opening Balance</button>
+</div>
+<section class="panel" id="entry">
+<h2 id="formTitle">Record Income / Expense</h2>
+<form id="txForm">
+<input type="hidden" id="editId">
+<div class="grid">
+<div class="field"><label>Transaction Type *</label><select id="type" required><option value="Income">Income</option><option value="Expense">Expense</option></select></div>
+<div class="field"><label>Date *</label><input type="date" id="date" required></div>
+<div class="field"><label>Category *</label><select id="category" required></select></div>
+<div class="field"><label>Particulars *</label><input id="particulars" required placeholder="e.g. Course fee received / Electricity bill"></div>
+<div class="field"><label>Amount (₹) *</label><input type="number" id="amount" min="0.01" step="0.01" required></div>
+<div class="field"><label>Payment Method *</label><select id="method" required><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option><option>Cheque</option><option>Other</option></select></div>
+<div class="field"><label>Paid By / Received From</label><input id="party" placeholder="Name / organisation"></div>
+<div class="field"><label>Receipt / Voucher Reference</label><input id="reference" placeholder="Optional reference number"></div>
+<div class="field"><label>Account / Cash or Bank</label><select id="account"><option>Cash</option><option>Bank</option><option>UPI</option><option>Other</option></select></div>
+<div class="field wide"><label>Remarks</label><textarea id="remarks" placeholder="Additional details"></textarea></div>
+</div>
+<div class="actions"><button type="submit" id="saveBtn">Save Transaction</button><button type="button" class="secondary" id="clearBtn">Clear</button></div>
+</form><div id="notice"></div>
+</section>
+<section class="panel hidden" id="ledger">
+<h2>Cashbook / Transaction Ledger</h2>
+<div class="filters">
+<div><label>From Date</label><input type="date" id="fromDate"></div>
+<div><label>To Date</label><input type="date" id="toDate"></div>
+<div><label>Type</label><select id="filterType"><option value="">All</option><option>Income</option><option>Expense</option></select></div>
+<div><label>Search</label><input id="search" placeholder="Category, particulars, reference"></div>
+</div>
+<div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>Category / Particulars</th><th>Method</th><th>Reference</th><th>Income</th><th>Expense</th><th>Actions</th></tr></thead><tbody id="ledgerRows"></tbody></table></div>
+</section>
+<section class="panel hidden" id="reports">
+<h2>Financial Summary</h2>
+<div class="filters">
+<div><label>Report From</label><input type="date" id="reportFrom"></div>
+<div><label>Report To</label><input type="date" id="reportTo"></div>
+<div><label>Transaction Type</label><select id="reportType"><option value="">All</option><option>Income</option><option>Expense</option></select></div>
+<div class="actions"><button id="runReport">Generate Report</button><button class="secondary" id="exportCsv">Export CSV</button></div>
+</div>
+<div id="reportSummary" class="muted">Select a date range and generate the report.</div>
+<div class="tablewrap"><table><thead><tr><th>Category</th><th>Type</th><th>Transactions</th><th>Total Amount</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+</section>
+<section class="panel hidden" id="settings">
+<h2>Opening Balance</h2>
+<p class="muted">Enter the starting cash/bank balance before recording transactions. This value is used in the running balance calculation.</p>
+<div class="grid">
+<div class="field"><label>Opening Balance (₹)</label><input type="number" id="openingBalance" step="0.01"></div>
+<div class="field"><label>As on Date</label><input type="date" id="openingDate"></div>
+</div>
+<div class="actions"><button id="saveOpening">Save Opening Balance</button></div>
+<div id="openingNotice" class="muted"></div>
+</section>
+</main>
+<div id="loading" style="padding:35px;text-align:center">Checking administrator access…</div>
+<script type="module">
+import { auth, db } from "./firebase.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, getDoc, setDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id);
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const incomeCats=["Course Fees","Admission Fees","Hostel Fees","Transport Fees","Other Income"];
+const expenseCats=["Salary","Rent","Electricity","Water","Internet","Maintenance","Stationery","Food & Supplies","Transport","Event / Programme","Marketing","Other Expense"];
+let transactions=[],opening={amount:0,date:""},editing=null,reportData=[];
+function categories(){const list=$("type").value==="Income"?incomeCats:expenseCats;$("category").innerHTML=list.map(x=>`<option>${x}</option>`).join("");}
+function msg(t,err=false){$("notice").textContent=t;$("notice").style.color=err?"#b83242":"#16845b";}
+function showTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["entry","ledger","reports","settings"].forEach(x=>$(x).classList.toggle("hidden",x!==name));if(name==="ledger")renderLedger();if(name==="reports")runReport();}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+$("type").addEventListener("change",categories);categories();
+$("date").value=new Date().toISOString().slice(0,10);$("openingDate").value=$("date").value;
+onAuthStateChanged(auth,async user=>{
+ if(!user){location.href="login.html";return;}
+ if(user.uid!==ADMIN_UID){await signOut(auth);location.href="login.html";return;}
+ $("loading").classList.add("hidden");$("app").classList.remove("hidden");await loadAll();
+});
+async function loadAll(){
+ try{
+  const snap=await getDocs(query(collection(db,"accountsTransactions"),orderBy("date","desc")));
+  transactions=snap.docs.map(d=>({id:d.id,...d.data()}));
+ }catch(e){transactions=[];msg("Transactions could not be loaded: "+e.message,true);}
+ try{const s=await getDoc(doc(db,"accountsSettings","main"));opening=s.exists()?s.data():{amount:0,date:""};}
+ catch(e){opening={amount:0,date:""};}
+ $("openingBalance").value=opening.amount||0;$("openingDate").value=opening.date||$("date").value;
+ renderStats();renderLedger();runReport();
+}
+function renderStats(){
+ const inc=transactions.filter(t=>t.type==="Income").reduce((s,t)=>s+Number(t.amount||0),0);
+ const exp=transactions.filter(t=>t.type==="Expense").reduce((s,t)=>s+Number(t.amount||0),0);
+ $("totalIncome").textContent=money(inc);$("totalExpense").textContent=money(exp);
+ $("netBalance").textContent=money(Number(opening.amount||0)+inc-exp);$("totalCount").textContent=transactions.length;
+}
+function filtered(){
+ const from=$("fromDate").value,to=$("toDate").value,type=$("filterType").value,q=$("search").value.trim().toLowerCase();
+ return transactions.filter(t=>(!from||t.date>=from)&&(!to||t.date<=to)&&(!type||t.type===type)&&(!q||[t.category,t.particulars,t.reference,t.party].join(" ").toLowerCase().includes(q)));
+}
+function renderLedger(){
+ const rows=filtered();$("ledgerRows").innerHTML=rows.map(t=>`<tr><td>${t.date||""}</td><td><span class="pill">${t.type}</span></td><td><b>${esc(t.category||"")}</b><br>${esc(t.particulars||"")}<br><small class="muted">${esc(t.party||"")}</small></td><td>${esc(t.method||"")}</td><td>${esc(t.reference||"—")}</td><td class="income">${t.type==="Income"?money(t.amount):"—"}</td><td class="expense">${t.type==="Expense"?money(t.amount):"—"}</td><td><button class="smallbtn secondary" data-edit="${t.id}">Edit</button> <button class="smallbtn danger" data-delete="${t.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="8">No transactions found.</td></tr>';
+ $("ledgerRows").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editTx(b.dataset.edit));
+ $("ledgerRows").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>removeTx(b.dataset.delete));
+}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+["fromDate","toDate","filterType","search"].forEach(id=>$(id).addEventListener("input",renderLedger));
+$("txForm").addEventListener("submit",async e=>{
+ e.preventDefault();const amount=Number($("amount").value);if(!(amount>0)){msg("Enter a valid amount.",true);return;}
+ const data={type:$("type").value,date:$("date").value,category:$("category").value,particulars:$("particulars").value.trim(),amount,method:$("method").value,party:$("party").value.trim(),reference:$("reference").value.trim(),account:$("account").value,remarks:$("remarks").value.trim(),updatedAt:new Date().toISOString()};
+ try{
+  if(editing){await updateDoc(doc(db,"accountsTransactions",editing),data);msg("Transaction updated.");}
+  else{data.createdAt=new Date().toISOString();await addDoc(collection(db,"accountsTransactions"),data);msg("Transaction saved.");}
+  clearForm();await loadAll();showTab("ledger");
+ }catch(err){msg("Save failed: "+err.message,true);}
+});
+function clearForm(){editing=null;$("txForm").reset();$("editId").value="";$("date").value=new Date().toISOString().slice(0,10);$("type").value="Income";categories();$("formTitle").textContent="Record Income / Expense";$("saveBtn").textContent="Save Transaction";}
+$("clearBtn").onclick=clearForm;
+function editTx(id){const t=transactions.find(x=>x.id===id);if(!t)return;editing=id;$("type").value=t.type;categories();$("date").value=t.date||"";$("category").value=t.category||"";$("particulars").value=t.particulars||"";$("amount").value=t.amount||"";$("method").value=t.method||"Cash";$("party").value=t.party||"";$("reference").value=t.reference||"";$("account").value=t.account||"Cash";$("remarks").value=t.remarks||"";$("formTitle").textContent="Edit Transaction";$("saveBtn").textContent="Update Transaction";showTab("entry");}
+async function removeTx(id){if(!confirm("Delete this transaction permanently?"))return;try{await deleteDoc(doc(db,"accountsTransactions",id));await loadAll();}catch(e){alert("Delete failed: "+e.message);}}
+$("refreshBtn").onclick=loadAll;$("logoutBtn").onclick=()=>signOut(auth);
+async function saveOpening(){const amount=Number($("openingBalance").value||0),date=$("openingDate").value;if(!date){$("openingNotice").textContent="Select the opening balance date.";return;}try{await setDoc(doc(db,"accountsSettings","main"),{amount,date,updatedAt:new Date().toISOString()});opening={amount,date};renderStats();$("openingNotice").textContent="Opening balance saved."; }catch(e){$("openingNotice").textContent="Save failed: "+e.message;}}
+$("saveOpening").onclick=saveOpening;
+function runReport(){
+ const from=$("reportFrom").value,to=$("reportTo").value,type=$("reportType").value;
+ reportData=transactions.filter(t=>(!from||t.date>=from)&&(!to||t.date<=to)&&(!type||t.type===type));
+ const inc=reportData.filter(t=>t.type==="Income").reduce((s,t)=>s+Number(t.amount||0),0),exp=reportData.filter(t=>t.type==="Expense").reduce((s,t)=>s+Number(t.amount||0),0);
+ $("reportSummary").innerHTML=`<b>Transactions:</b> ${reportData.length} &nbsp; <b>Income:</b> ${money(inc)} &nbsp; <b>Expenses:</b> ${money(exp)} &nbsp; <b>Net:</b> ${money(inc-exp)}`;
+ const groups={};reportData.forEach(t=>{const k=t.type+"|"+(t.category||"Uncategorised");if(!groups[k])groups[k]={type:t.type,category:t.category||"Uncategorised",count:0,total:0};groups[k].count++;groups[k].total+=Number(t.amount||0);});
+ $("reportRows").innerHTML=Object.values(groups).sort((a,b)=>a.type.localeCompare(b.type)||a.category.localeCompare(b.category)).map(g=>`<tr><td>${esc(g.category)}</td><td>${g.type}</td><td>${g.count}</td><td>${money(g.total)}</td></tr>`).join("")||'<tr><td colspan="4">No data for this period.</td></tr>';
+}
+$("runReport").onclick=runReport;["reportFrom","reportTo","reportType"].forEach(id=>$(id).addEventListener("change",runReport));
+$("exportCsv").onclick=()=>{
+ const rows=[["Date","Type","Category","Particulars","Amount","Method","Party","Reference","Account","Remarks"],...reportData.map(t=>[t.date,t.type,t.category,t.particulars,t.amount,t.method,t.party,t.reference,t.account,t.remarks])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="gimsat-accounts-report.csv";a.click();URL.revokeObjectURL(a.href);
+};
+</script>
+</body></html>
