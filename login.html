@@ -1,0 +1,227 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP GIMSAT | Login</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#edf2f7;
+}
+.container{
+ min-height:100vh;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ padding:20px;
+}
+.login-box{
+ width:100%;
+ max-width:410px;
+ background:white;
+ padding:30px;
+ border-radius:14px;
+ box-shadow:0 5px 25px #00000015;
+}
+h1{text-align:center;color:#172554;margin-bottom:5px}
+h2{text-align:center;font-size:20px}
+.subtitle{text-align:center;color:#64748b;font-size:14px}
+label{display:block;margin-top:18px;font-weight:bold;font-size:14px}
+input{
+ width:100%;
+ padding:13px;
+ margin-top:7px;
+ border:1px solid #cbd5e1;
+ border-radius:7px;
+ font-size:15px;
+}
+button{
+ width:100%;
+ padding:13px;
+ margin-top:20px;
+ border:0;
+ border-radius:7px;
+ background:#172554;
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+ cursor:pointer;
+}
+button:disabled{opacity:.6}
+.forgot{
+ display:block;
+ text-align:center;
+ margin-top:17px;
+ color:#1d4ed8;
+ cursor:pointer;
+ font-size:14px;
+}
+#message{
+ margin-top:15px;
+ text-align:center;
+ font-size:14px;
+ overflow-wrap:anywhere;
+}
+footer{text-align:center;color:#64748b;font-size:12px;margin-top:25px}
+</style>
+</head>
+
+<body>
+<div class="container">
+<div class="login-box">
+
+<h1>LP GIMSAT</h1>
+<h2>College Management System</h2>
+<p class="subtitle">Secure Login Portal</p>
+
+<form id="loginForm">
+
+<label>Email Address</label>
+<input type="email" id="email"
+ placeholder="Enter your email" required>
+
+<label>Password</label>
+<input type="password" id="password"
+ placeholder="Enter your password" required>
+
+<button type="submit" id="loginBtn">LOGIN</button>
+
+</form>
+
+<span class="forgot" id="forgotPassword">
+Forgot Password?
+</span>
+
+<div id="message"></div>
+
+<footer>LP GIMSAT College | Management System</footer>
+
+</div>
+</div>
+
+<script type="module">
+
+import { auth, db } from "./firebase.js";
+
+import {
+ signInWithEmailAndPassword,
+ setPersistence,
+ browserLocalPersistence,
+ signOut,
+ sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+ doc,
+ getDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+
+const form = document.getElementById("loginForm");
+const loginBtn = document.getElementById("loginBtn");
+const message = document.getElementById("message");
+
+form.addEventListener("submit", async function(e){
+
+ e.preventDefault();
+
+ const email = document.getElementById("email").value.trim();
+ const password = document.getElementById("password").value;
+
+ loginBtn.disabled = true;
+ loginBtn.textContent = "VERIFYING...";
+ message.style.color = "#475569";
+ message.textContent = "Please wait...";
+
+ try{
+
+  await setPersistence(auth,browserLocalPersistence);
+
+  const result = await signInWithEmailAndPassword(
+   auth,email,password
+  );
+
+  const user = result.user;
+
+  // ADMIN VERIFICATION
+  if(user.uid === ADMIN_UID){
+
+   message.textContent = "Admin verified. Opening dashboard...";
+
+   window.location.replace("./dashboard.html");
+   return;
+  }
+
+  // STAFF ROLE VERIFICATION
+  const roleRef = doc(db,"userRoles",user.uid);
+  const roleSnap = await getDoc(roleRef);
+
+  if(!roleSnap.exists()){
+   await signOut(auth);
+   throw new Error("Staff account not registered by Admin.");
+  }
+
+  const staff = roleSnap.data();
+
+  if(staff.active !== true){
+   await signOut(auth);
+   throw new Error("Your account is inactive. Contact Admin.");
+  }
+
+  if(!staff.role || !Array.isArray(staff.permissions)){
+   await signOut(auth);
+   throw new Error("Staff role information is incomplete.");
+  }
+
+  message.textContent = "Staff verified. Opening dashboard...";
+
+  window.location.replace("./staff-dashboard.html");
+
+ }catch(error){
+
+  message.style.color = "#dc2626";
+  message.textContent = "Login Failed: " + error.message;
+
+  loginBtn.disabled = false;
+  loginBtn.textContent = "LOGIN";
+ }
+
+});
+
+document.getElementById("forgotPassword")
+.addEventListener("click",async function(){
+
+ const email = document.getElementById("email").value.trim();
+
+ if(!email){
+  message.style.color = "#dc2626";
+  message.textContent = "Enter your registered email address first.";
+  return;
+ }
+
+ try{
+
+  await sendPasswordResetEmail(auth,email);
+
+  message.style.color = "#15803d";
+  message.textContent =
+   "Password reset email sent. Please check your inbox and spam folder.";
+
+ }catch(error){
+
+  message.style.color = "#dc2626";
+  message.textContent = "Unable to send reset email: " + error.message;
+
+ }
+
+});
+
+</script>
+</body>
+</html>
