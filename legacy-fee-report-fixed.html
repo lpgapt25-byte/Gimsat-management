@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GIMSAT Legacy Fee Reports</title><link rel="stylesheet" href="style.css">
+<style>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#f3f5f8;color:#172536;margin:0}
+main{max-width:1250px;margin:auto;padding:14px}.panel{background:#fff;padding:16px;border-radius:12px;margin:14px 0;box-shadow:0 2px 10px #0001}
+.grid,.stats,.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+input,select{width:100%;padding:11px;border:1px solid #ccd3dc;border-radius:7px}
+button{background:#183b56;color:#fff;border:0;border-radius:7px;padding:10px 13px;margin:3px;cursor:pointer}
+.secondary{background:#64748b}.success{background:#18794e}.stat{background:#edf2f7;padding:13px;border-radius:8px}.stat strong{display:block;font-size:21px;margin-top:5px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{padding:9px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px}th{background:#183b56;color:#fff}
+.muted{font-size:13px;color:#64748b}.pill{display:inline-block;background:#e7eef5;padding:4px 8px;border-radius:20px;font-size:12px}
+.fields div{background:#f4f6f8;padding:9px;border-radius:6px;overflow-wrap:anywhere}.fields b{display:block;font-size:11px;color:#64748b;margin-bottom:4px}
+#detail{display:none}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+@media(max-width:600px){main{padding:8px}.panel{padding:12px}}
+</style></head>
+<body style="display:none">
+<header class="topbar"><div><h1>LP GIMSAT COLLEGE</h1><p>Legacy Fee Register • Student Matching & Reports</p></div></header>
+<main>
+<p><a href="dashboard.html">← Dashboard</a> | <a href="fees.html">Fee Management</a> | <a href="legacy-fee-import.html">Import / Edit Register</a></p>
+<section class="panel">
+<h2>Legacy Fee Overview</h2><p class="muted">Imported old register records. Matching links a legacy row to an existing student profile; it does not change current fee payments.</p>
+<div class="stats" id="stats"></div>
+<div class="grid" style="margin-top:12px">
+<div><label>Search student / phone / admission number</label><input id="search" placeholder="Search..."></div>
+<div><label>Batch / Semester Register</label><select id="batch"><option value="">All registers</option></select></div>
+<div><label>Match Status</label><select id="match"><option value="">All</option><option value="linked">Linked</option><option value="unlinked">Not Linked</option></select></div>
+</div>
+<div class="toolbar"><button id="showUnlinked" class="secondary">Show all Not Linked</button><button id="showAll" class="secondary">Show All Records</button></div>
+</section>
+<section class="panel"><h2>Student-wise Legacy Fee Records</h2><p id="resultCount" class="muted">Loading records...</p>
+<div class="tablewrap"><table><thead><tr><th>Register / Batch</th><th>Student</th><th>Phone</th><th>Total Fee</th><th>Paid</th><th>Pending</th><th>Student Profile</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="8">Loading...</td></tr></tbody></table></div></section>
+<section class="panel" id="detail"><h2 id="detailTitle">Record Details</h2><p id="detailMeta" class="muted"></p>
+<h3>Original Excel Fields</h3><div id="rawFields" class="fields"></div>
+<div style="margin-top:14px"><label>Link to Student Profile</label><select id="studentLink"><option value="">Select matching student</option></select>
+<button id="linkBtn" class="success">Save Student Link</button><button id="unlinkBtn" class="secondary">Remove Link</button></div><p id="detailStatus"></p></section>
+</main>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,doc,updateDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2", $=id=>document.getElementById(id);
+let legacy=[],students=[],active=null;
+const norm=v=>String(v??"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
+const digits=v=>String(v??"").replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"");
+const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function autoMatch(r){
+ const ph=digits(r.phone),nm=norm(r.studentName);let c=students.filter(s=>ph&&digits(s.phone)===ph);
+ if(c.length>1)c=c.filter(s=>norm(s.studentName)===nm);
+ if(c.length===1)return {id:c[0].id,method:"phone+name"};
+ if(c.length===0){c=students.filter(s=>norm(s.studentName)===nm);if(c.length===1)return {id:c[0].id,method:"unique-name"};}
+ return null;
+}
+function studentLabel(id){const s=students.find(x=>x.id===id);return s?s.studentName+" • "+(s.admissionNo||s.batch||""):"Not linked";}
+function render(){
+ const q=$("search").value.trim().toLowerCase(),b=$("batch").value,m=$("match").value;
+ const list=legacy.filter(r=>{
+  const linked=!!String(r.studentId||"").trim();
+  const statusOK=!m||(m==="linked"?linked:!linked);
+  const batchOK=!b||r.sourceSheet===b;
+  const textOK=!q||[r.studentName,r.phone,r.admissionNo,r.sourceSheet].some(v=>String(v||"").toLowerCase().includes(q));
+  return statusOK&&batchOK&&textOK;
+ });
+ $("resultCount").textContent="Showing "+list.length+" of "+legacy.length+" records"+(m==="unlinked"?" • Not Linked":m==="linked"?" • Linked":"");
+ $("stats").innerHTML='<div class="stat">Imported Rows<strong>'+legacy.length+'</strong></div><div class="stat">Linked<strong>'+legacy.filter(r=>!!String(r.studentId||"").trim()).length+'</strong></div><div class="stat">Not Linked<strong>'+legacy.filter(r=>!String(r.studentId||"").trim()).length+'</strong></div><div class="stat">Pending Total<strong>'+money(legacy.reduce((s,r)=>s+Number(r.pending||0),0))+'</strong></div>';
+ $("rows").innerHTML=list.map(r=>'<tr><td>'+esc(r.sourceSheet||r.batch)+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.phone)+'</td><td>'+money(r.totalFee)+'</td><td>'+money(r.totalPaid)+'</td><td>'+money(r.pending)+'</td><td><span class="pill">'+esc(studentLabel(r.studentId))+'</span></td><td><button data-open="'+r.id+'">View / Link</button></td></tr>').join("")||'<tr><td colspan="8">No records found for this filter.</td></tr>';
+ document.querySelectorAll("[data-open]").forEach(btn=>btn.onclick=()=>openRecord(btn.dataset.open));
+}
+function openRecord(id){
+ active=legacy.find(r=>r.id===id);if(!active)return;
+ $("detail").style.display="block";$("detailTitle").textContent=active.studentName+" — "+(active.sourceSheet||"Legacy Register");
+ $("detailMeta").textContent="Phone: "+(active.phone||"-")+" | Profile: "+studentLabel(active.studentId);
+ $("rawFields").innerHTML=Object.entries(active.originalFields||{}).map(([k,v])=>'<div><b>'+esc(k)+'</b>'+esc(v)+'</div>').join("")||"No original fields available";
+ const sel=$("studentLink");sel.innerHTML='<option value="">Select matching student</option>';
+ [...students].sort((a,b)=>String(a.studentName).localeCompare(String(b.studentName))).forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=[s.studentName,s.admissionNo,s.course,s.batch,s.phone].filter(Boolean).join(" | ");sel.appendChild(o);});
+ sel.value=active.studentId||"";$("detailStatus").textContent="";$("detail").scrollIntoView({behavior:"smooth"});
+}
+$("linkBtn").onclick=async()=>{if(!active||!$("studentLink").value){$("detailStatus").textContent="Select a student first.";return;}try{const sid=$("studentLink").value,id=active.id;await updateDoc(doc(db,"legacyFeeRecords",id),{studentId:sid,matchedBy:"admin",matchedAt:new Date().toISOString()});await load();openRecord(id);$("detailStatus").textContent="Student profile linked successfully.";}catch(e){$("detailStatus").textContent="Link failed: "+e.message;}};
+$("unlinkBtn").onclick=async()=>{if(!active)return;try{const id=active.id;await updateDoc(doc(db,"legacyFeeRecords",id),{studentId:"",matchedBy:"",matchedAt:""});await load();openRecord(id);$("detailStatus").textContent="Student link removed.";}catch(e){$("detailStatus").textContent=e.message;}};
+async function load(){
+ const [ls,ss]=await Promise.all([getDocs(collection(db,"legacyFeeRecords")),getDocs(collection(db,"students"))]);
+ legacy=ls.docs.map(d=>({id:d.id,...d.data()}));students=ss.docs.map(d=>({id:d.id,...d.data()}));
+ // Only uniquely matched records are automatically linked; ambiguous records remain for manual review.
+ for(const r of legacy){if(String(r.studentId||"").trim())continue;const m=autoMatch(r);if(m){await updateDoc(doc(db,"legacyFeeRecords",r.id),{studentId:m.id,matchedBy:m.method,matchedAt:new Date().toISOString()});r.studentId=m.id;r.matchedBy=m.method;}}
+ const batches=[...new Set(legacy.map(r=>r.sourceSheet).filter(Boolean))].sort();
+ const oldBatch=$("batch").value;$("batch").innerHTML='<option value="">All registers</option>'+batches.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");$("batch").value=batches.includes(oldBatch)?oldBatch:"";
+ render();
+}
+$("search").addEventListener("input",render);
+$("batch").addEventListener("change",render);
+$("match").addEventListener("change",()=>{if($("match").value==="unlinked"){$("search").value="";$("batch").value="";}render();});
+$("showUnlinked").onclick=()=>{$("search").value="";$("batch").value="";$("match").value="unlinked";render();$("rows").scrollIntoView({behavior:"smooth",block:"start"});};
+$("showAll").onclick=()=>{$("search").value="";$("batch").value="";$("match").value="";render();};
+onAuthStateChanged(auth,async user=>{if(!user){location.replace("login.html");return;}if(user.uid!==ADMIN_UID){await signOut(auth);location.replace("login.html");return;}document.body.style.display="";try{await load();}catch(e){$("rows").innerHTML='<tr><td colspan="8">Could not load records: '+esc(e.message)+'</td></tr>'; $("resultCount").textContent=e.message;}});
+</script></body></html>
