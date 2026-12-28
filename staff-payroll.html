@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LP GIMSAT Staff Payroll</title><link rel="stylesheet" href="./style.css">
+<style>
+.wrap{max-width:1200px;margin:auto;padding:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field input,.field select,.field textarea{padding:10px;border:1px solid #cbd5e1;border-radius:7px;width:100%;box-sizing:border-box}.btn{padding:9px 13px;border:0;border-radius:6px;color:#fff;cursor:pointer;margin:2px}.blue{background:#1769aa}.green{background:#18864b}.gray{background:#555}.red{background:#c62828}.panel{margin:16px 0}.table-wrap{overflow-x:auto}.tbl{width:100%;min-width:900px;border-collapse:collapse}.tbl th,.tbl td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.tbl th{background:#183b56;color:#fff}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.card{background:#f1f5f9;border:1px solid #dbe3ec;border-radius:8px;padding:12px}.card strong{display:block;font-size:13px;color:#475569}.card span{font-size:21px;font-weight:bold;color:#183b56}.filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.filters select,.filters input{padding:9px;border:1px solid #cbd5e1;border-radius:6px}#message{font-weight:bold;margin:10px 0}
+@media print{.no-print,header a{display:none!important}.wrap{max-width:none;padding:0}.panel{break-inside:avoid}}
+</style></head>
+<body style="display:none">
+<header class="topbar"><div><h1>LP GIMSAT COLLEGE</h1><p>Staff Payroll Management</p></div></header>
+<main class="wrap"><p class="no-print"><a href="./dashboard.html">← Back to Dashboard</a></p>
+<section class="panel"><h2>Staff Payroll Entry</h2>
+<form id="payForm"><div class="grid">
+<div class="field"><label>Staff Member *</label><select id="staff" required><option value="">Loading staff...</option></select></div>
+<div class="field"><label>Salary Month *</label><input id="month" type="month" required></div>
+<div class="field"><label>Basic Salary (₹) *</label><input id="basic" type="number" min="0" step="0.01" required></div>
+<div class="field"><label>Allowances (₹)</label><input id="allowance" type="number" min="0" step="0.01" value="0"></div>
+<div class="field"><label>Deductions (₹)</label><input id="deduction" type="number" min="0" step="0.01" value="0"></div>
+<div class="field"><label>Payment Status</label><select id="status"><option>Pending</option><option>Paid</option></select></div>
+<div class="field"><label>Payment Date</label><input id="paymentDate" type="date"></div>
+<div class="field"><label>Payment Method</label><select id="method"><option value="">Select Method</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option></select></div>
+<div class="field"><label>Remarks</label><input id="remarks" type="text" placeholder="Optional remarks"></div>
+<div class="field"><label>Net Salary (₹)</label><input id="net" type="number" readonly></div>
+<div class="field"><label>&nbsp;</label><button class="btn blue" id="save" type="submit">Save Payroll</button></div>
+</div></form><p id="message"></p>
+</section>
+<section class="panel"><h2>Payroll Records</h2>
+<div class="filters no-print"><label>Month <input type="month" id="filterMonth"></label><label>Status <select id="filterStatus"><option value="">All</option><option>Pending</option><option>Paid</option></select></label><label>Staff <select id="filterStaff"><option value="">All Staff</option></select></label><button class="btn gray" id="refresh">Refresh</button><button class="btn gray" onclick="window.print()">Print Report</button></div>
+<div class="cards"><div class="card"><strong>Records</strong><span id="count">0</span></div><div class="card"><strong>Total Net Salary</strong><span id="sum">₹0</span></div><div class="card"><strong>Paid</strong><span id="paid">₹0</span></div><div class="card"><strong>Pending</strong><span id="pending">₹0</span></div></div>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Month</th><th>Staff ID</th><th>Name</th><th>Basic</th><th>Allowance</th><th>Deduction</th><th>Net Salary</th><th>Status</th><th>Payment Details</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="10">Loading...</td></tr></tbody></table></div>
+</section></main>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,addDoc,getDocs,updateDoc,doc,query,where} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2",$=id=>document.getElementById(id);let user=null,staff=[],records=[];
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+function calc(){$("net").value=Math.max(0,Number($("basic").value||0)+Number($("allowance").value||0)-Number($("deduction").value||0)).toFixed(2)}
+["basic","allowance","deduction"].forEach(id=>$(id).addEventListener("input",calc));
+function message(t){$("message").textContent=t}
+async function loadStaff(){let s=await getDocs(collection(db,"staff"));staff=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status!=="Resigned").sort((a,b)=>(a.name||"").localeCompare(b.name||""));$("staff").innerHTML='<option value="">Select Staff</option>';$("filterStaff").innerHTML='<option value="">All Staff</option>';staff.forEach(x=>{let label=(x.staffId?x.staffId+" - ":"")+(x.name||"Unnamed");let o=document.createElement("option");o.value=x.id;o.textContent=label;$("staff").append(o);let f=o.cloneNode(true);$("filterStaff").append(f)});$("staff").onchange=()=>{let x=staff.find(s=>s.id===$("staff").value);$("basic").value=Number(x?.salary||0);calc()}}
+async function loadRecords(){ $("rows").innerHTML='<tr><td colspan="10">Loading...</td></tr>';try{let s=await getDocs(collection(db,"staffPayroll"));records=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.month||"").localeCompare(a.month||""));render()}catch(e){$("rows").innerHTML='<tr><td colspan="10">Error: '+e.message+'</td></tr>'}}
+function render(){let month=$("filterMonth").value,status=$("filterStatus").value,sid=$("filterStaff").value;let list=records.filter(r=>(!month||r.month===month)&&(!status||r.status===status)&&(!sid||r.staffId===sid));let total=list.reduce((n,r)=>n+Number(r.netSalary||0),0),paid=list.filter(r=>r.status==="Paid").reduce((n,r)=>n+Number(r.netSalary||0),0);$("count").textContent=list.length;$("sum").textContent=money(total);$("paid").textContent=money(paid);$("pending").textContent=money(total-paid);$("rows").innerHTML="";if(!list.length){$("rows").innerHTML='<tr><td colspan="10">No payroll records found.</td></tr>';return}list.forEach(r=>{let tr=document.createElement("tr");[r.month,r.staffCode,r.staffName,money(r.basicSalary),money(r.allowances),money(r.deductions),money(r.netSalary),r.status,(r.paymentDate||"-")+" / "+(r.paymentMethod||"-")].forEach(v=>{let td=document.createElement("td");td.textContent=v??"-";tr.append(td)});let td=document.createElement("td");if(r.status!=="Paid"){let b=document.createElement("button");b.className="btn green";b.textContent="Mark Paid";b.onclick=()=>markPaid(r);td.append(b)}else td.textContent="Completed";tr.append(td);$("rows").append(tr)})}
+$("payForm").onsubmit=async e=>{e.preventDefault();if(!user||user.uid!==ADMIN_UID)return;let s=staff.find(x=>x.id===$("staff").value),month=$("month").value;if(!s){message("Select a staff member.");return}if(Number($("deduction").value||0)>Number($("basic").value||0)+Number($("allowance").value||0)){message("Deduction cannot exceed gross salary.");return}try{let dup=records.find(r=>r.staffId===s.id&&r.month===month);if(dup){message("Payroll already exists for this staff member and month.");return}let status=$("status").value;await addDoc(collection(db,"staffPayroll"),{staffId:s.id,staffCode:s.staffId||"",staffName:s.name||"",department:s.department||"",month,basicSalary:Number($("basic").value),allowances:Number($("allowance").value||0),deductions:Number($("deduction").value||0),netSalary:Number($("net").value),status,paymentDate:status==="Paid"?$("paymentDate").value:"",paymentMethod:status==="Paid"?$("method").value:"",remarks:$("remarks").value.trim(),createdAt:new Date().toISOString(),createdBy:user.uid});message("Payroll saved successfully.");$("payForm").reset();$("allowance").value=0;$("deduction").value=0;calc();await loadRecords()}catch(err){message("Save failed: "+err.message)}};
+async function markPaid(r){let date=prompt("Enter payment date (YYYY-MM-DD):",new Date().toISOString().slice(0,10));if(!date)return;let method=prompt("Payment method (Cash / UPI / Bank Transfer / Cheque):","Bank Transfer");if(!method)return;try{await updateDoc(doc(db,"staffPayroll",r.id),{status:"Paid",paymentDate:date,paymentMethod:method,paidAt:new Date().toISOString(),paidBy:user.uid});message("Payment status updated.");await loadRecords()}catch(e){message("Update failed: "+e.message)}}
+["filterMonth","filterStatus","filterStaff"].forEach(id=>$(id).onchange=render);$("refresh").onclick=loadRecords;
+onAuthStateChanged(auth,async u=>{if(!u){location.replace("./login.html");return}if(u.uid!==ADMIN_UID){await signOut(auth);location.replace("./login.html");return}user=u;document.body.style.display="";try{await loadStaff();await loadRecords()}catch(e){message(e.message)}});
+</script></body></html>
