@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LP GIMSAT Staff Attendance</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+.wrap{max-width:1200px;margin:auto;padding:18px}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field input,.field select{padding:11px;border:1px solid #cbd5e1;border-radius:7px;box-sizing:border-box;width:100%}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.btn{border:0;border-radius:6px;padding:9px 13px;color:white;cursor:pointer}.primary{background:#1769aa}.green{background:#18864b}.red{background:#c62828}.gray{background:#555}.table-wrap{overflow-x:auto}.tbl{width:100%;min-width:700px;border-collapse:collapse}.tbl th,.tbl td{padding:11px;border-bottom:1px solid #ddd;text-align:left}.tbl th{background:#183b56;color:white}.status{padding:7px;border:1px solid #cbd5e1;border-radius:6px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:15px 0}.card{padding:14px;border-radius:8px;background:#f1f5f9;border:1px solid #dbe3ec}.card strong{display:block;color:#475569;font-size:13px}.card span{font-size:23px;font-weight:700;color:#183b56}.muted{color:#64748b}#message{font-weight:bold;margin-top:12px}
+@media print{.no-print,header a{display:none!important}.wrap{padding:0}.panel{box-shadow:none}}
+</style>
+</head>
+<body style="display:none">
+<header class="topbar"><div><h1>LP GIMSAT COLLEGE</h1><p>Staff Attendance & Leave Management</p></div></header>
+<main class="wrap">
+<p class="no-print"><a href="./dashboard.html">← Back to Dashboard</a></p>
+<div class="welcome"><h2>Staff Attendance</h2><p>Daily attendance and monthly staff attendance report</p></div>
+<section class="panel no-print">
+<div class="filters">
+<div class="field"><label for="attendanceDate">Attendance Date</label><input type="date" id="attendanceDate"></div>
+<div class="field"><label for="departmentFilter">Department</label><select id="departmentFilter"><option value="">All Departments</option></select></div>
+<div class="field"><label for="search">Search Staff</label><input id="search" placeholder="Staff ID or name"></div>
+</div>
+<div class="actions">
+<button class="btn green" id="allPresent">Mark All Present</button>
+<button class="btn red" id="allAbsent">Mark All Absent</button>
+<button class="btn primary" id="save">Save Attendance</button>
+</div>
+<p id="message"></p>
+</section>
+<section class="panel">
+<h2>Daily Attendance</h2>
+<div class="cards">
+<div class="card"><strong>Total Staff</strong><span id="total">0</span></div>
+<div class="card"><strong>Present</strong><span id="present">0</span></div>
+<div class="card"><strong>Absent</strong><span id="absent">0</span></div>
+<div class="card"><strong>Leave</strong><span id="leave">0</span></div>
+</div>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Staff ID</th><th>Staff Name</th><th>Department</th><th>Designation</th><th>Attendance</th></tr></thead><tbody id="rows"><tr><td colspan="5">Loading staff...</td></tr></tbody></table></div>
+</section>
+<section class="panel">
+<h2>Monthly Attendance Report</h2>
+<div class="filters no-print">
+<div class="field"><label for="month">Select Month</label><input type="month" id="month"></div>
+<div class="field"><label for="reportDepartment">Department</label><select id="reportDepartment"><option value="">All Departments</option></select></div>
+<button class="btn primary" id="generate">Generate Report</button>
+<button class="btn gray" id="printReport">Print Report</button>
+</div>
+<p id="reportInfo" class="muted">Choose a month and generate the report.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Staff ID</th><th>Name</th><th>Department</th><th>Present</th><th>Absent</th><th>Leave</th><th>Attendance %</th></tr></thead><tbody id="reportRows"><tr><td colspan="7">No report generated.</td></tr></tbody></table></div>
+</section>
+</main>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,addDoc,getDocs,doc,setDoc,query,where} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id);
+let currentUser=null,staff=[],attendanceMap=new Map(),reportData=[];
+const today=new Date();$("attendanceDate").value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
+$("month").value=$("attendanceDate").value.slice(0,7);
+function setMessage(t){$("message").textContent=t}
+function updateCounts(){const values=[...attendanceMap.values()];$("total").textContent=staff.filter(s=>matches(s)).length;$("present").textContent=values.filter(v=>v==="Present").length;$("absent").textContent=values.filter(v=>v==="Absent").length;$("leave").textContent=values.filter(v=>v==="Leave").length}
+function matches(s){const dep=$("departmentFilter").value,term=$("search").value.trim().toLowerCase();return (!dep||s.department===dep)&&(!term||[s.staffId,s.name].some(v=>String(v||"").toLowerCase().includes(term)))}
+function visibleStaff(){return staff.filter(matches)}
+function render(){const list=visibleStaff();$("rows").innerHTML="";if(!list.length){$("rows").innerHTML='<tr><td colspan="5">No staff records found.</td></tr>';updateCounts();return}list.forEach(s=>{const tr=document.createElement("tr");[s.staffId,s.name,s.department,s.designation].forEach(v=>{const td=document.createElement("td");td.textContent=v||"-";tr.appendChild(td)});const td=document.createElement("td");const sel=document.createElement("select");sel.className="status";sel.dataset.id=s.id;["Present","Absent","Leave"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.appendChild(o)});sel.value=attendanceMap.get(s.id)||"Present";sel.onchange=()=>{attendanceMap.set(s.id,sel.value);updateCounts()};td.appendChild(sel);tr.appendChild(td);$("rows").appendChild(tr)});updateCounts()}
+async function loadStaff(){try{const snap=await getDocs(collection(db,"staff"));staff=snap.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.status!=="Resigned");const depts=[...new Set(staff.map(s=>s.department).filter(Boolean))].sort();["departmentFilter","reportDepartment"].forEach(id=>{const el=$(id);depts.forEach(d=>{const o=document.createElement("option");o.value=d;o.textContent=d;el.appendChild(o)})});await loadDay();}catch(e){setMessage("Unable to load staff: "+e.message);$("rows").innerHTML='<tr><td colspan="5">Could not load staff.</td></tr>'}}
+async function loadDay(){attendanceMap=new Map();const date=$("attendanceDate").value;if(!date){render();return}try{const q=query(collection(db,"staffAttendance"),where("date","==",date));const snap=await getDocs(q);snap.forEach(d=>{const a=d.data();attendanceMap.set(a.staffId,a.status)});render()}catch(e){setMessage("Could not load saved attendance: "+e.message);render()}}
+async function saveDay(){if(!currentUser||currentUser.uid!==ADMIN_UID)return;const date=$("attendanceDate").value;if(!date){setMessage("Select attendance date.");return}const list=visibleStaff();if(!list.length){setMessage("No staff to save.");return}$("save").disabled=true;try{for(const s of list){const status=attendanceMap.get(s.id)||"Present";await setDoc(doc(db,"staffAttendance",date+"_"+s.id),{date,staffId:s.id,staffCode:s.staffId||"",staffName:s.name||"",department:s.department||"",designation:s.designation||"",status,updatedAt:new Date().toISOString(),updatedBy:currentUser.uid})}setMessage("Attendance saved successfully for "+list.length+" staff.");await loadDay()}catch(e){setMessage("Save failed: "+e.message)}finally{$("save").disabled=false}}
+async function generateReport(){const month=$("month").value;if(!month){$("reportInfo").textContent="Select a month.";return}const dep=$("reportDepartment").value;$("reportRows").innerHTML='<tr><td colspan="7">Loading report...</td></tr>';try{const start=month+"-01";const endDate=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();const end=month+"-"+String(endDate).padStart(2,"0");const q=query(collection(db,"staffAttendance"),where("date",">=",start),where("date","<=",end));const snap=await getDocs(q);const map=new Map();snap.forEach(d=>{const a=d.data();if(dep&&a.department!==dep)return;if(!map.has(a.staffId))map.set(a.staffId,{staffId:a.staffCode||"",name:a.staffName||"",department:a.department||"",Present:0,Absent:0,Leave:0});const r=map.get(a.staffId);if(["Present","Absent","Leave"].includes(a.status))r[a.status]++});reportData=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name));$("reportRows").innerHTML="";if(!reportData.length){$("reportRows").innerHTML='<tr><td colspan="7">No attendance records for this month.</td></tr>'}reportData.forEach(r=>{const working=r.Present+r.Absent;const pct=working?((r.Present/working)*100).toFixed(1):"0.0";const tr=document.createElement("tr");[r.staffId,r.name,r.department,r.Present,r.Absent,r.Leave,pct+"%"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});$("reportRows").appendChild(tr)});$("reportInfo").textContent="Month: "+month+" | Staff with attendance records: "+reportData.length+" | Leave is excluded from attendance percentage."}catch(e){$("reportRows").innerHTML='<tr><td colspan="7">Report failed: '+e.message+'</td></tr>'}}
+$("attendanceDate").addEventListener("change",loadDay);$("departmentFilter").addEventListener("change",render);$("search").addEventListener("input",render);$("allPresent").onclick=()=>{visibleStaff().forEach(s=>attendanceMap.set(s.id,"Present"));render()};$("allAbsent").onclick=()=>{visibleStaff().forEach(s=>attendanceMap.set(s.id,"Absent"));render()};$("save").onclick=saveDay;$("generate").onclick=generateReport;$("printReport").onclick=()=>window.print();
+onAuthStateChanged(auth,async user=>{if(!user){location.replace("./login.html");return}if(user.uid!==ADMIN_UID){await signOut(auth);location.replace("./login.html");return}currentUser=user;document.body.style.display="";await loadStaff()});
+</script>
+</body>
+</html>
