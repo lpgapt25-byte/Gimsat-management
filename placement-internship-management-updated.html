@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP GIMSAT | Placement & Internship Management</title>
+<style>
+:root{--navy:#14243a;--blue:#2457a6;--bg:#f3f6fb;--line:#dce3ed;--muted:#66758a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#1d2939}
+header{background:linear-gradient(120deg,#14243a,#2457a6);color:#fff;padding:22px 20px}header h1{margin:0;font-size:22px}header p{margin:7px 0 0;color:#dbe7fb;font-size:13px}
+.wrap{max-width:1200px;margin:22px auto;padding:0 14px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.card,.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:0 3px 12px #1c35540b}.metric{font-size:26px;font-weight:700;margin-top:8px;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}button{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:white;font-weight:600;cursor:pointer}button.secondary{background:#e8eef8;color:#203b63}button.danger{background:#b9382c}
+.tab.active{background:var(--navy);color:#fff}.panel{margin-bottom:16px}.panel h2{font-size:17px;margin:0 0 14px;color:var(--navy)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}label{display:block;font-size:12px;font-weight:700;color:#526176;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cfd8e5;border-radius:8px;font-size:14px;background:#fff;color:#1d2939}textarea{min-height:72px;resize:vertical}.field{min-width:0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:10px 9px;border-bottom:1px solid #e8edf4;text-align:left;font-size:13px}th{background:#f5f7fb;color:#46566d;position:sticky;top:0}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:9px;margin-top:12px}
+.hidden{display:none}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.toolbar .field{flex:1;min-width:160px}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr 1fr}header h1{font-size:19px}}@media(max-width:480px){.grid{grid-template-columns:1fr}.wrap{padding:0 9px}.panel{padding:12px}}
+@media print{header,.tabs,.actions,.toolbar,.no-print{display:none!important}body{background:white}.wrap{max-width:none;margin:0;padding:0}.panel,.card{box-shadow:none;break-inside:avoid}}
+</style></head>
+<body>
+<header><h1>LP GIMSAT — Placement & Internship Management</h1><p>Company database · Student placements · Internships · Interview tracking · Reports</p></header>
+<div class="wrap">
+<div id="loading" class="panel">Checking administrator access…</div>
+<div id="app" class="hidden">
+<div class="cards">
+<div class="card"><div class="muted">Total Students</div><div class="metric" id="mStudents">0</div></div>
+<div class="card"><div class="muted">Companies</div><div class="metric" id="mCompanies">0</div></div>
+<div class="card"><div class="muted">Placed Students</div><div class="metric" id="mPlaced">0</div></div>
+<div class="card"><div class="muted">Internships</div><div class="metric" id="mIntern">0</div></div>
+</div>
+<div class="tabs no-print">
+<button class="tab active" data-tab="companies">Companies</button><button class="tab secondary" data-tab="placements">Placement Records</button><button class="tab secondary" data-tab="interviews">Interview Schedule</button><button class="tab secondary" data-tab="reports">Reports</button>
+</div>
+<section id="companies" class="tabbody">
+<div class="panel"><h2 id="companyTitle">Add Company</h2><div class="grid">
+<div class="field"><label>Company Name *</label><input id="cName" placeholder="Company name"></div><div class="field"><label>Industry / Sector</label><input id="cIndustry" placeholder="Hotel, Aviation, Logistics…"></div><div class="field"><label>Contact Person</label><input id="cContact"></div><div class="field"><label>Phone</label><input id="cPhone" inputmode="tel"></div><div class="field"><label>Email</label><input id="cEmail" type="email"></div><div class="field"><label>Location</label><input id="cLocation" placeholder="City, State"></div><div class="field"><label>Website</label><input id="cWebsite" placeholder="https://"></div><div class="field"><label>Company Type</label><select id="cType"><option>Recruiter</option><option>Internship Provider</option><option>Both</option></select></div><div class="field"><label>Status</label><select id="cStatus"><option>Active</option><option>Inactive</option></select></div>
+</div><div class="field" style="margin-top:12px"><label>Notes</label><textarea id="cNotes"></textarea></div><div class="actions"><button id="saveCompany">Save Company</button><button class="secondary" id="clearCompany">Clear</button></div></div>
+<div class="panel"><h2>Company Directory</h2><div class="toolbar"><div class="field"><label>Search company</label><input id="companySearch" placeholder="Name, industry, location"></div><div class="field"><label>Company type</label><select id="companyTypeFilter"><option value="">All</option><option>Recruiter</option><option>Internship Provider</option><option>Both</option></select></div></div><div class="table-wrap"><table><thead><tr><th>Company</th><th>Industry</th><th>Contact</th><th>Phone / Email</th><th>Location</th><th>Type</th><th>Actions</th></tr></thead><tbody id="companyRows"></tbody></table></div></div>
+</section>
+<section id="placements" class="tabbody hidden">
+<div class="panel"><h2 id="placementTitle">Add Placement / Internship Record</h2><div class="grid">
+<div class="field"><label>Student *</label><select id="pStudent"><option value="">Select student</option></select></div><div class="field"><label>Record Type</label><select id="pType"><option>Placement</option><option>Internship</option></select></div><div class="field"><label>Company *</label><select id="pCompany"><option value="">Select company</option></select></div><div class="field"><label>Job Role / Internship Area</label><input id="pRole"></div><div class="field"><label>Course</label><input id="pCourse" readonly></div><div class="field"><label>Batch</label><input id="pBatch" readonly></div><div class="field"><label>Status</label><select id="pStatus"><option>Applied</option><option>Shortlisted</option><option>Interview Scheduled</option><option>Selected</option><option>Joined</option><option>Not Selected</option><option>Completed</option><option>Withdrawn</option></select></div><div class="field"><label>Package / Stipend (₹)</label><input id="pAmount" type="number" min="0" step="0.01"></div><div class="field"><label>Application / Joining Date</label><input id="pDate" type="date"></div><div class="field"><label>End Date (internship)</label><input id="pEndDate" type="date"></div><div class="field"><label>Placement Mode</label><select id="pMode"><option>On Campus</option><option>Off Campus</option><option>Referral</option></select></div><div class="field"><label>Offer Letter / Reference</label><input id="pReference"></div>
+</div><div class="field" style="margin-top:12px"><label>Remarks</label><textarea id="pRemarks"></textarea></div><div class="actions"><button id="savePlacement">Save Record</button><button class="secondary" id="clearPlacement">Clear</button></div></div>
+<div class="panel"><h2>Placement & Internship Records</h2><div class="toolbar"><div class="field"><label>Search student / company</label><input id="placementSearch" placeholder="Search"></div><div class="field"><label>Course</label><select id="placementCourse"><option value="">All courses</option></select></div><div class="field"><label>Batch</label><select id="placementBatch"><option value="">All batches</option></select></div><div class="field"><label>Type</label><select id="placementTypeFilter"><option value="">All</option><option>Placement</option><option>Internship</option></select></div><div class="field"><label>Status</label><select id="placementStatusFilter"><option value="">All</option><option>Applied</option><option>Shortlisted</option><option>Interview Scheduled</option><option>Selected</option><option>Joined</option><option>Not Selected</option><option>Completed</option><option>Withdrawn</option></select></div></div><div class="table-wrap"><table><thead><tr><th>Student</th><th>Course / Batch</th><th>Company</th><th>Type / Role</th><th>Status</th><th>Package / Stipend</th><th>Date</th><th>Actions</th></tr></thead><tbody id="placementRows"></tbody></table></div></div>
+</section>
+<section id="interviews" class="tabbody hidden">
+<div class="panel"><h2 id="interviewTitle">Schedule Interview</h2><div class="grid">
+<div class="field"><label>Student *</label><select id="iStudent"><option value="">Select student</option></select></div><div class="field"><label>Company *</label><select id="iCompany"><option value="">Select company</option></select></div><div class="field"><label>Interview Round</label><select id="iRound"><option>HR Round</option><option>Technical Round</option><option>Practical / Skill Test</option><option>Final Round</option><option>Other</option></select></div><div class="field"><label>Date *</label><input id="iDate" type="date"></div><div class="field"><label>Time</label><input id="iTime" type="time"></div><div class="field"><label>Mode</label><select id="iMode"><option>Offline</option><option>Online</option><option>Telephone</option></select></div><div class="field"><label>Venue / Meeting Link</label><input id="iVenue"></div><div class="field"><label>Interview Status</label><select id="iStatus"><option>Scheduled</option><option>Attended</option><option>Rescheduled</option><option>Cancelled</option><option>Result Awaited</option><option>Selected</option><option>Not Selected</option></select></div><div class="field"><label>Contact Person</label><input id="iContact"></div>
+</div><div class="field" style="margin-top:12px"><label>Notes</label><textarea id="iNotes"></textarea></div><div class="actions"><button id="saveInterview">Save Interview</button><button class="secondary" id="clearInterview">Clear</button></div></div>
+<div class="panel"><h2>Interview Calendar / List</h2><div class="toolbar"><div class="field"><label>From date</label><input id="interviewFrom" type="date"></div><div class="field"><label>To date</label><input id="interviewTo" type="date"></div><div class="field"><label>Status</label><select id="interviewStatusFilter"><option value="">All</option><option>Scheduled</option><option>Attended</option><option>Rescheduled</option><option>Cancelled</option><option>Result Awaited</option><option>Selected</option><option>Not Selected</option></select></div></div><div class="table-wrap"><table><thead><tr><th>Date / Time</th><th>Student</th><th>Company</th><th>Round</th><th>Mode / Venue</th><th>Status</th><th>Actions</th></tr></thead><tbody id="interviewRows"></tbody></table></div></div>
+</section>
+<section id="reports" class="tabbody hidden"><div class="panel"><h2>Placement Summary Report</h2><div class="toolbar"><div class="field"><label>Course</label><select id="reportCourse"><option value="">All courses</option></select></div><div class="field"><label>Batch</label><select id="reportBatch"><option value="">All batches</option></select></div><div class="field"><label>Record Type</label><select id="reportType"><option value="">All</option><option>Placement</option><option>Internship</option></select></div><div class="field"><label>From date</label><input id="reportFrom" type="date"></div><div class="field"><label>To date</label><input id="reportTo" type="date"></div></div>
+<div class="cards" style="margin-top:15px"><div class="card"><div class="muted">Applications</div><div class="metric" id="rApplications">0</div></div><div class="card"><div class="muted">Selected / Joined</div><div class="metric" id="rSelected">0</div></div><div class="card"><div class="muted">Internships</div><div class="metric" id="rInternships">0</div></div><div class="card"><div class="muted">Unique students placed</div><div class="metric" id="rUnique">0</div></div></div>
+<div class="table-wrap"><table><thead><tr><th>Student</th><th>Course</th><th>Batch</th><th>Company</th><th>Type</th><th>Role</th><th>Status</th><th>Amount (₹)</th></tr></thead><tbody id="reportRows"></tbody></table></div><div class="actions no-print"><button onclick="window.print()">Print Report</button><button class="secondary" id="exportReport">Download CSV</button></div></div></section>
+</div></div>
+<script type="module">
+import { auth, db } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id),val=id=>$(id).value.trim();
+let students=[],companies=[],placements=[],interviews=[],editCompany=null,editPlacement=null,editInterview=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>n?Number(n).toLocaleString("en-IN"):"—";
+function options(id,items,placeholder){$(id).innerHTML=`<option value="">${placeholder}</option>`+items.map(x=>`<option value="${esc(x.value)}">${esc(x.label)}</option>`).join("");}
+function studentLabel(s){return `${s.studentName||"Unnamed"} — ${s.admissionNo||"No ID"} (${s.course||""} / ${s.batch||""})`;}
+
+async function safeCollection(name){
+ try{
+  const snap=await getDocs(collection(db,name));
+  return snap.docs.map(d=>({id:d.id,...d.data()}));
+ }catch(error){
+  console.error("Collection load failed:",name,error);
+  return [];
+ }
+}
+async function loadAll(){
+ const results=await Promise.all(["students","placementCompanies","placementRecords","placementInterviews"].map(safeCollection));
+ [students,companies,placements,interviews]=results;
+ options("pStudent",students.map(s=>({value:s.id,label:studentLabel(s)})),"Select student");
+ options("iStudent",students.map(s=>({value:s.id,label:studentLabel(s)})),"Select student");
+ const co=companies.map(c=>({value:c.id,label:c.name||"Unnamed company"}));
+ ["pCompany","iCompany"].forEach(id=>options(id,co,"Select company"));
+ const courses=[...new Set(students.map(s=>s.course).filter(Boolean))].sort();
+ const batches=[...new Set(students.map(s=>s.batch).filter(Boolean))].sort();
+ ["placementCourse","reportCourse"].forEach(id=>options(id,courses.map(x=>({value:x,label:x})),"All courses"));
+ ["placementBatch","reportBatch"].forEach(id=>options(id,batches.map(x=>({value:x,label:x})),"All batches"));
+ $("mStudents").textContent=students.length;
+ $("mCompanies").textContent=companies.length;
+ $("mPlaced").textContent=new Set(placements.filter(p=>p.type==="Placement"&&["Selected","Joined"].includes(p.status)).map(p=>p.studentId)).size;
+ $("mIntern").textContent=placements.filter(p=>p.type==="Internship").length;
+ renderCompanies();renderPlacements();renderInterviews();renderReport();
+}
+function renderCompanies(){
+ const q=val("companySearch").toLowerCase(),t=val("companyTypeFilter");
+ const a=companies.filter(c=>(!t||c.type===t)&&[c.name,c.industry,c.location,c.contact,c.phone].join(" ").toLowerCase().includes(q));
+ $("companyRows").innerHTML=a.map(c=>`<tr><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.website||"")}</span></td><td>${esc(c.industry||"—")}</td><td>${esc(c.contact||"—")}</td><td>${esc(c.phone||"—")}<br>${esc(c.email||"")}</td><td>${esc(c.location||"—")}</td><td>${esc(c.type||"—")}</td><td><button class="secondary" data-edit-company="${c.id}">Edit</button> <button class="danger" data-del-company="${c.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="7">No companies found.</td></tr>';
+}
+function renderPlacements(){
+ const q=val("placementSearch").toLowerCase(),course=val("placementCourse"),batch=val("placementBatch"),type=val("placementTypeFilter"),status=val("placementStatusFilter");
+ const a=placements.filter(p=>(!course||p.course===course)&&(!batch||p.batch===batch)&&(!type||p.type===type)&&(!status||p.status===status)&&[p.studentName,p.companyName,p.role,p.admissionNo].join(" ").toLowerCase().includes(q));
+ $("placementRows").innerHTML=a.map(p=>`<tr><td>${esc(p.studentName)}<br>${esc(p.admissionNo||"")}</td><td>${esc(p.course)}<br>${esc(p.batch)}</td><td>${esc(p.companyName)}</td><td>${esc(p.type)}<br>${esc(p.role||"—")}</td><td>${esc(p.status)}</td><td>${money(p.amount)}</td><td>${esc(p.date||"—")}</td><td><button class="secondary" data-edit-placement="${p.id}">Edit</button> <button class="danger" data-del-placement="${p.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="8">No placement records found.</td></tr>';
+}
+function renderInterviews(){
+ const f=val("interviewFrom"),t=val("interviewTo"),s=val("interviewStatusFilter");
+ const a=interviews.filter(i=>(!f||i.date>=f)&&(!t||i.date<=t)&&(!s||i.status===s)).sort((x,y)=>(x.date||"").localeCompare(y.date||""));
+ $("interviewRows").innerHTML=a.map(i=>`<tr><td>${esc(i.date)}<br>${esc(i.time||"")}</td><td>${esc(i.studentName)}</td><td>${esc(i.companyName)}</td><td>${esc(i.round)}</td><td>${esc(i.mode)}<br>${esc(i.venue||"")}</td><td>${esc(i.status)}</td><td><button class="secondary" data-edit-interview="${i.id}">Edit</button> <button class="danger" data-del-interview="${i.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="7">No interviews found.</td></tr>';
+}
+function reportList(){
+ const c=val("reportCourse"),b=val("reportBatch"),t=val("reportType"),f=val("reportFrom"),to=val("reportTo");
+ return placements.filter(p=>(!c||p.course===c)&&(!b||p.batch===b)&&(!t||p.type===t)&&(!f||p.date>=f)&&(!to||p.date<=to));
+}
+function renderReport(){
+ const a=reportList(),s=a.filter(p=>["Selected","Joined"].includes(p.status));
+ $("rApplications").textContent=a.length;$("rSelected").textContent=s.length;$("rInternships").textContent=a.filter(p=>p.type==="Internship").length;$("rUnique").textContent=new Set(s.map(p=>p.studentId)).size;
+ $("reportRows").innerHTML=a.map(p=>`<tr><td>${esc(p.studentName)}</td><td>${esc(p.course)}</td><td>${esc(p.batch)}</td><td>${esc(p.companyName)}</td><td>${esc(p.type)}</td><td>${esc(p.role||"—")}</td><td>${esc(p.status)}</td><td>${money(p.amount)}</td></tr>`).join("")||'<tr><td colspan="8">No records match the selected filters.</td></tr>';
+}
+function clearCompany(){editCompany=null;["cName","cIndustry","cContact","cPhone","cEmail","cLocation","cWebsite","cNotes"].forEach(x=>$(x).value="");$("cType").value="Recruiter";$("cStatus").value="Active";$("companyTitle").textContent="Add Company";$("saveCompany").textContent="Save Company";}
+function clearPlacement(){editPlacement=null;["pStudent","pCompany","pRole","pAmount","pDate","pEndDate","pReference","pRemarks"].forEach(x=>$(x).value="");$("pType").value="Placement";$("pStatus").value="Applied";$("pMode").value="On Campus";$("pCourse").value="";$("pBatch").value="";$("placementTitle").textContent="Add Placement / Internship Record";$("savePlacement").textContent="Save Record";}
+function clearInterview(){editInterview=null;["iStudent","iCompany","iDate","iTime","iVenue","iContact","iNotes"].forEach(x=>$(x).value="");$("iRound").value="HR Round";$("iMode").value="Offline";$("iStatus").value="Scheduled";$("interviewTitle").textContent="Schedule Interview";$("saveInterview").textContent="Save Interview";}
+$("pStudent").onchange=()=>{const s=students.find(x=>x.id===val("pStudent"));$("pCourse").value=s?.course||"";$("pBatch").value=s?.batch||"";};
+
+$("saveCompany").onclick=async()=>{
+ try{const name=val("cName");if(!name)return alert("Company name is required.");
+ const d={name,industry:val("cIndustry"),contact:val("cContact"),phone:val("cPhone"),email:val("cEmail"),location:val("cLocation"),website:val("cWebsite"),type:val("cType"),status:val("cStatus"),notes:val("cNotes"),updatedAt:serverTimestamp()};
+ if(editCompany)await updateDoc(doc(db,"placementCompanies",editCompany),d);else await addDoc(collection(db,"placementCompanies"),{...d,createdAt:serverTimestamp()});
+ clearCompany();await loadAll();alert("Company saved.");
+ }catch(e){alert("Save failed: "+e.message);}
+};
+$("savePlacement").onclick=async()=>{
+ try{const s=students.find(x=>x.id===val("pStudent")),c=companies.find(x=>x.id===val("pCompany"));if(!s||!c)return alert("Please select both student and company.");
+ const d={studentId:s.id,studentName:s.studentName||"",admissionNo:s.admissionNo||"",course:s.course||"",batch:s.batch||"",companyId:c.id,companyName:c.name||"",type:val("pType"),role:val("pRole"),status:val("pStatus"),amount:Number(val("pAmount")||0),date:val("pDate"),endDate:val("pEndDate"),mode:val("pMode"),reference:val("pReference"),remarks:val("pRemarks"),updatedAt:serverTimestamp()};
+ if(editPlacement)await updateDoc(doc(db,"placementRecords",editPlacement),d);else await addDoc(collection(db,"placementRecords"),{...d,createdAt:serverTimestamp()});
+ clearPlacement();await loadAll();alert("Placement record saved.");
+ }catch(e){alert("Save failed: "+e.message);}
+};
+$("saveInterview").onclick=async()=>{
+ try{const s=students.find(x=>x.id===val("iStudent")),c=companies.find(x=>x.id===val("iCompany"));if(!s||!c||!val("iDate"))return alert("Student, company and interview date are required.");
+ const d={studentId:s.id,studentName:s.studentName||"",admissionNo:s.admissionNo||"",companyId:c.id,companyName:c.name||"",round:val("iRound"),date:val("iDate"),time:val("iTime"),mode:val("iMode"),venue:val("iVenue"),status:val("iStatus"),contact:val("iContact"),notes:val("iNotes"),updatedAt:serverTimestamp()};
+ if(editInterview)await updateDoc(doc(db,"placementInterviews",editInterview),d);else await addDoc(collection(db,"placementInterviews"),{...d,createdAt:serverTimestamp()});
+ clearInterview();await loadAll();alert("Interview saved.");
+ }catch(e){alert("Save failed: "+e.message);}
+};
+$("clearCompany").onclick=clearCompany;$("clearPlacement").onclick=clearPlacement;$("clearInterview").onclick=clearInterview;
+
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ try{
+ if(b.dataset.editCompany){const c=companies.find(x=>x.id===b.dataset.editCompany);editCompany=c.id;for(const [id,k] of Object.entries({cName:"name",cIndustry:"industry",cContact:"contact",cPhone:"phone",cEmail:"email",cLocation:"location",cWebsite:"website",cType:"type",cStatus:"status",cNotes:"notes"}))$(id).value=c[k]||"";$("companyTitle").textContent="Edit Company";$("saveCompany").textContent="Update Company";scrollTo({top:0,behavior:"smooth"});}
+ if(b.dataset.delCompany){const id=b.dataset.delCompany;if(placements.some(p=>p.companyId===id)||interviews.some(i=>i.companyId===id))return alert("This company is linked to records. Keep it in the directory.");if(confirm("Delete this company?")){await deleteDoc(doc(db,"placementCompanies",id));await loadAll();}}
+ if(b.dataset.editPlacement){const p=placements.find(x=>x.id===b.dataset.editPlacement);editPlacement=p.id;for(const [id,k] of Object.entries({pStudent:"studentId",pCompany:"companyId",pType:"type",pRole:"role",pStatus:"status",pAmount:"amount",pDate:"date",pEndDate:"endDate",pMode:"mode",pReference:"reference",pRemarks:"remarks"}))$(id).value=p[k]??"";$("pCourse").value=p.course||"";$("pBatch").value=p.batch||"";document.querySelector('[data-tab="placements"]').click();$("placementTitle").textContent="Edit Placement Record";$("savePlacement").textContent="Update Record";scrollTo({top:0,behavior:"smooth"});}
+ if(b.dataset.delPlacement&&confirm("Delete this placement record?")){await deleteDoc(doc(db,"placementRecords",b.dataset.delPlacement));await loadAll();}
+ if(b.dataset.editInterview){const i=interviews.find(x=>x.id===b.dataset.editInterview);editInterview=i.id;for(const [id,k] of Object.entries({iStudent:"studentId",iCompany:"companyId",iRound:"round",iDate:"date",iTime:"time",iMode:"mode",iVenue:"venue",iStatus:"status",iContact:"contact",iNotes:"notes"}))$(id).value=i[k]||"";$("interviewTitle").textContent="Edit Interview";$("saveInterview").textContent="Update Interview";scrollTo({top:0,behavior:"smooth"});}
+ if(b.dataset.delInterview&&confirm("Delete this interview schedule?")){await deleteDoc(doc(db,"placementInterviews",b.dataset.delInterview));await loadAll();}
+ }catch(err){alert("Action failed: "+err.message);}
+});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>{x.classList.remove("active");x.classList.add("secondary")});b.classList.add("active");b.classList.remove("secondary");document.querySelectorAll(".tabbody").forEach(x=>x.classList.add("hidden"));$(b.dataset.tab).classList.remove("hidden");if(b.dataset.tab==="reports")renderReport();});
+["companySearch","companyTypeFilter"].forEach(id=>$(id).addEventListener("input",renderCompanies));
+["placementSearch","placementCourse","placementBatch","placementTypeFilter","placementStatusFilter"].forEach(id=>$(id).addEventListener("input",renderPlacements));
+["interviewFrom","interviewTo","interviewStatusFilter"].forEach(id=>$(id).addEventListener("input",renderInterviews));
+["reportCourse","reportBatch","reportType","reportFrom","reportTo"].forEach(id=>$(id).addEventListener("input",renderReport));
+$("exportReport").onclick=()=>{const rows=reportList(),cols=["studentName","admissionNo","course","batch","companyName","type","role","status","amount","date"],csv=[cols.join(","),...rows.map(r=>cols.map(k=>`"${String(r[k]??"").replace(/"/g,'""')}"`).join(","))].join("\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="LP-GIMSAT-Placement-Report.csv";a.click();URL.revokeObjectURL(a.href);};
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){$("loading").textContent="Login required. Redirecting to Admin Login…";location.replace("./login.html");return;}
+ if(user.uid!==ADMIN_UID){$("loading").textContent="Access denied. Administrator only.";return;}
+ $("loading").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ try{await loadAll();}
+ catch(err){console.error("Placement module error:",err);$("loading").classList.remove("hidden");$("loading").textContent="Unable to load data: "+err.message;}
+},err=>{$("loading").textContent="Authentication error: "+err.message;});
+</script></body></html>
