@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP GIMSAT | Library Management</title>
+<style>
+:root{--ink:#172033;--muted:#64748b;--line:#e2e8f0;--paper:#f5f7fb;--navy:#172554;--blue:#1d4ed8;--white:#fff;--red:#b91c1c;--green:#166534}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+header{background:linear-gradient(120deg,#111c3b,#263b70);color:white;padding:22px 18px}
+header .wrap,main{max-width:1180px;margin:auto}header h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#dbeafe;font-size:13px}
+main{padding:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.user{font-size:13px;color:var(--muted)}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,.btn{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;font-size:13px}
+button.secondary{background:#e8edf6;color:#1e293b}button.danger{background:#b91c1c}button.success{background:#166534}button:disabled{opacity:.5;cursor:not-allowed}
+.tab.active{background:var(--navy);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 2px 8px #0f172a08}
+.stat small{color:var(--muted);display:block;margin-bottom:8px}.stat strong{font-size:24px}
+.panel{margin-bottom:16px}.panel h2{font-size:17px;margin:0 0 14px}
+.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;font:14px Arial;color:var(--ink)}
+textarea{min-height:68px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:720px;font-size:13px}th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{background:#f1f5f9;color:#334155;white-space:nowrap}
+td .mini{padding:6px 9px;font-size:11px;margin:2px}.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}.filters input,.filters select{max-width:240px}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.hidden{display:none!important}.status{font-weight:700}.ok{color:var(--green)}.late{color:var(--red)}
+#loginBox{max-width:420px;margin:50px auto;background:white;padding:24px;border:1px solid var(--line);border-radius:14px}
+#loginBox h2{margin-top:0}.empty{text-align:center;color:var(--muted);padding:25px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){main{padding:12px}.formgrid{grid-template-columns:1fr}.grid{gap:8px}.stat{padding:12px}.stat strong{font-size:20px}header h1{font-size:19px}}
+@media print{header,.top,nav,.actions,.filters,.no-print{display:none!important}body{background:white}main{padding:0}.panel,.stat{box-shadow:none;border:0}.panel{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>LP GIMSAT — Library Management</h1><p>Book Register · Issue & Return · Due Date · Fine · Student History</p></div></header>
+<div id="loginBox" class="hidden">
+<h2>Administrator Login</h2><p class="note">Sign in with the authorised LP GIMSAT administrator account.</p>
+<label>Email</label><input id="loginEmail" type="email" autocomplete="username">
+<label style="margin-top:10px">Password</label><input id="loginPassword" type="password" autocomplete="current-password">
+<div class="actions"><button id="loginBtn">Login</button></div><p id="loginError" class="late"></p>
+</div>
+<main id="app" class="hidden">
+<div class="top"><div class="user" id="who"></div><button class="secondary" id="logoutBtn">Logout</button></div>
+<div class="grid">
+<div class="stat"><small>Total Books / Copies</small><strong id="sCopies">0</strong></div>
+<div class="stat"><small>Available Copies</small><strong id="sAvailable">0</strong></div>
+<div class="stat"><small>Books Issued</small><strong id="sIssued">0</strong></div>
+<div class="stat"><small>Overdue Books</small><strong id="sOverdue">0</strong></div>
+</div>
+<nav>
+<button class="tab active" data-tab="books">Book Register</button>
+<button class="tab secondary" data-tab="issue">Issue / Return</button>
+<button class="tab secondary" data-tab="history">Student History</button>
+<button class="tab secondary" data-tab="reports">Reports</button>
+</nav>
+<section id="books" class="section">
+<div class="panel">
+<h2 id="bookFormTitle">Add Book</h2>
+<div class="formgrid">
+<div><label>Book Title *</label><input id="bTitle"></div>
+<div><label>Author</label><input id="bAuthor"></div>
+<div><label>ISBN / Accession No.</label><input id="bIsbn"></div>
+<div><label>Category / Subject</label><input id="bCategory"></div>
+<div><label>Publisher</label><input id="bPublisher"></div>
+<div><label>Edition</label><input id="bEdition"></div>
+<div><label>Total Copies *</label><input id="bCopies" type="number" min="1" value="1"></div>
+<div><label>Shelf / Rack</label><input id="bShelf"></div>
+<div><label>Book Status</label><select id="bStatus"><option>Active</option><option>Inactive</option></select></div>
+</div>
+<div class="actions"><button id="saveBook">Save Book</button><button class="secondary" id="clearBook">Clear</button></div>
+<p class="note">Available copies are calculated automatically from active issue records. A book with issued copies cannot be deleted.</p>
+</div>
+<div class="panel"><h2>Book Register</h2><div class="filters"><input id="bookSearch" placeholder="Search title, author, ISBN, category"><select id="bookStatusFilter"><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Title / Author</th><th>Accession / ISBN</th><th>Category</th><th>Total</th><th>Available</th><th>Shelf</th><th>Status</th><th>Action</th></tr></thead><tbody id="bookRows"></tbody></table></div></div>
+</section>
+<section id="issue" class="section hidden">
+<div class="panel"><h2>Issue a Book</h2><div class="formgrid">
+<div><label>Student *</label><select id="iStudent"><option value="">Loading students...</option></select></div>
+<div><label>Book *</label><select id="iBook"><option value="">Select book</option></select></div>
+<div><label>Issue Date *</label><input id="iDate" type="date"></div>
+<div><label>Due Date *</label><input id="iDue" type="date"></div>
+<div><label>Remarks</label><input id="iRemarks"></div>
+</div><div class="actions"><button id="issueBtn">Issue Book</button></div><p class="note">A student cannot be issued more than the available copy count. Due date must be on or after issue date.</p></div>
+<div class="panel"><h2>Issue Register</h2><div class="filters"><input id="issueSearch" placeholder="Search student or book"><select id="issueFilter"><option value="active">Currently issued</option><option value="all">All records</option><option value="returned">Returned</option><option value="overdue">Overdue</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Student</th><th>Book</th><th>Issue Date</th><th>Due Date</th><th>Return Date</th><th>Fine</th><th>Status</th><th>Action</th></tr></thead><tbody id="issueRows"></tbody></table></div></div>
+</section>
+<section id="history" class="section hidden"><div class="panel"><h2>Student-wise Book History</h2><div class="filters"><select id="historyStudent"><option value="">Select student</option></select><input id="historySearch" placeholder="Search student name / admission no."></div><div id="historySummary" class="note">Select a student to view issue and return history.</div><div class="tablewrap"><table><thead><tr><th>Book</th><th>Issue Date</th><th>Due Date</th><th>Return Date</th><th>Fine</th><th>Status</th></tr></thead><tbody id="historyRows"></tbody></table></div></div></section>
+<section id="reports" class="section hidden"><div class="panel"><h2>Library Reports</h2><div class="filters"><select id="reportType"><option value="all">All issue records</option><option value="active">Currently issued</option><option value="overdue">Overdue books</option><option value="returned">Returned books</option></select><input id="reportFrom" type="date"><input id="reportTo" type="date"></div><div class="actions no-print"><button id="refreshReport">Apply Filters</button><button class="secondary" id="printReport">Print Report</button><button class="secondary" id="exportCsv">Export CSV</button></div><div id="reportSummary" class="note"></div><div class="tablewrap"><table><thead><tr><th>Student</th><th>Admission No.</th><th>Book</th><th>Issue Date</th><th>Due Date</th><th>Return Date</th><th>Fine</th><th>Status</th></tr></thead><tbody id="reportRows"></tbody></table></div></div></section>
+</main>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {collection,getDocs,addDoc,updateDoc,deleteDoc,doc,query,where} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+const $=id=>document.getElementById(id);
+let books=[],students=[],issues=[],editingBook=null,reportCache=[];
+const today=()=>new Date().toISOString().slice(0,10);
+const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
+const dateDiff=(a,b)=>Math.max(0,Math.ceil((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000));
+const fineFor=(due,ret)=>{if(!due)return 0;const end=ret||today();return Math.max(0,dateDiff(due,end))*5};
+const activeIssues=()=>issues.filter(x=>x.status==="Issued");
+const available=book=>Math.max(0,Number(book.totalCopies||0)-activeIssues().filter(x=>x.bookId===book.id).length);
+function msg(e){alert(e?.message||String(e))}
+function showTab(name){document.querySelectorAll(".section").forEach(x=>x.classList.toggle("hidden",x.id!==name));document.querySelectorAll(".tab").forEach(x=>{const on=x.dataset.tab===name;x.classList.toggle("active",on);x.classList.toggle("secondary",!on)});if(name==="reports")renderReport()}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+$("loginBtn").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("loginEmail").value.trim(),$("loginPassword").value)}catch(e){$("loginError").textContent=e.message}};
+$("logoutBtn").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async user=>{if(!user){$("app").classList.add("hidden");$("loginBox").classList.remove("hidden");return}if(user.uid!==ADMIN_UID){await signOut(auth);$("loginError").textContent="Access denied: administrator account only.";return}$("loginBox").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent="Signed in: "+(user.email||"Administrator");$("iDate").value=today();$("iDue").value=today();await loadAll()});
+async function loadAll(){try{const [b,s,i]=await Promise.all([getDocs(collection(db,"libraryBooks")),getDocs(collection(db,"students")),getDocs(collection(db,"libraryIssues"))]);books=b.docs.map(d=>({id:d.id,...d.data()}));students=s.docs.map(d=>({id:d.id,...d.data()}));issues=i.docs.map(d=>({id:d.id,...d.data()}));renderAll()}catch(e){alert("Library data could not be loaded: "+e.message)}}
+function renderAll(){renderBooks();renderSelectors();renderIssues();renderStats();renderHistory()}
+function renderStats(){$("sCopies").textContent=books.reduce((a,b)=>a+Number(b.totalCopies||0),0);$("sAvailable").textContent=books.reduce((a,b)=>a+available(b),0);$("sIssued").textContent=activeIssues().length;$("sOverdue").textContent=activeIssues().filter(x=>x.dueDate<today()).length}
+function renderBooks(){const term=$("bookSearch").value.toLowerCase(),status=$("bookStatusFilter").value;const rows=books.filter(b=>(!status||b.status===status)&&[b.title,b.author,b.isbn,b.category].join(" ").toLowerCase().includes(term));$("bookRows").innerHTML=rows.map(b=>`<tr><td><b>${safe(b.title)}</b><br><span class="note">${safe(b.author||"")}</span></td><td>${safe(b.isbn||"—")}</td><td>${safe(b.category||"—")}</td><td>${Number(b.totalCopies||0)}</td><td>${available(b)}</td><td>${safe(b.shelf||"—")}</td><td>${safe(b.status||"Active")}</td><td><button class="mini" data-edit="${b.id}">Edit</button><button class="mini danger" data-del="${b.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="8" class="empty">No books found.</td></tr>'}
+function renderSelectors(){const opts=students.slice().sort((a,b)=>(a.studentName||"").localeCompare(b.studentName||"")).map(s=>`<option value="${s.id}">${safe(s.studentName||"Unnamed")} — ${safe(s.admissionNo||"")}</option>`).join("");$("iStudent").innerHTML='<option value="">Select student</option>'+opts;$("historyStudent").innerHTML='<option value="">Select student</option>'+opts;$("iBook").innerHTML='<option value="">Select available book</option>'+books.filter(b=>b.status!=="Inactive"&&available(b)>0).map(b=>`<option value="${b.id}">${safe(b.title)} (${available(b)} available)</option>`).join("")}
+function clearBook(){editingBook=null;["bTitle","bAuthor","bIsbn","bCategory","bPublisher","bEdition","bShelf"].forEach(id=>$(id).value="");$("bCopies").value=1;$("bStatus").value="Active";$("bookFormTitle").textContent="Add Book";$("saveBook").textContent="Save Book"}
+$("clearBook").onclick=clearBook;
+$("saveBook").onclick=async()=>{const title=$("bTitle").value.trim(),copies=Number($("bCopies").value);if(!title||!Number.isInteger(copies)||copies<1)return alert("Enter a book title and valid total copies.");if(editingBook&&copies<activeIssues().filter(x=>x.bookId===editingBook).length)return alert("Total copies cannot be less than currently issued copies.");const data={title,author:$("bAuthor").value.trim(),isbn:$("bIsbn").value.trim(),category:$("bCategory").value.trim(),publisher:$("bPublisher").value.trim(),edition:$("bEdition").value.trim(),totalCopies:copies,shelf:$("bShelf").value.trim(),status:$("bStatus").value,updatedAt:new Date().toISOString()};try{if(editingBook)await updateDoc(doc(db,"libraryBooks",editingBook),data);else{data.createdAt=new Date().toISOString();await addDoc(collection(db,"libraryBooks"),data)}clearBook();await loadAll()}catch(e){msg(e)}};
+$("bookRows").onclick=async e=>{const edit=e.target.dataset.edit,del=e.target.dataset.del;if(edit){const b=books.find(x=>x.id===edit);editingBook=edit;$("bookFormTitle").textContent="Edit Book";$("saveBook").textContent="Update Book";$("bTitle").value=b.title||"";$("bAuthor").value=b.author||"";$("bIsbn").value=b.isbn||"";$("bCategory").value=b.category||"";$("bPublisher").value=b.publisher||"";$("bEdition").value=b.edition||"";$("bCopies").value=b.totalCopies||1;$("bShelf").value=b.shelf||"";$("bStatus").value=b.status||"Active";window.scrollTo({top:0,behavior:"smooth"})}if(del){if(activeIssues().some(x=>x.bookId===del))return alert("This book has an active issue. Return it before deleting.");if(confirm("Delete this book record?")){try{await deleteDoc(doc(db,"libraryBooks",del));await loadAll()}catch(e){msg(e)}}}};
+$("issueBtn").onclick=async()=>{const studentId=$("iStudent").value,bookId=$("iBook").value,issueDate=$("iDate").value,dueDate=$("iDue").value;if(!studentId||!bookId||!issueDate||!dueDate)return alert("Select student, book, issue date and due date.");if(dueDate<issueDate)return alert("Due date cannot be before issue date.");const b=books.find(x=>x.id===bookId),s=students.find(x=>x.id===studentId);if(!b||available(b)<1)return alert("No available copy for this book.");try{await addDoc(collection(db,"libraryIssues"),{studentId,studentName:s.studentName||"",admissionNo:s.admissionNo||"",course:s.course||"",batch:s.batch||"",bookId,bookTitle:b.title||"",issueDate,dueDate,returnDate:"",fine:0,status:"Issued",remarks:$("iRemarks").value.trim(),createdAt:new Date().toISOString()});$("iRemarks").value="";await loadAll();alert("Book issued successfully.")}catch(e){msg(e)}};
+function renderIssues(){const term=$("issueSearch").value.toLowerCase(),filter=$("issueFilter").value;let list=issues.filter(x=>[x.studentName,x.admissionNo,x.bookTitle].join(" ").toLowerCase().includes(term));if(filter==="active")list=list.filter(x=>x.status==="Issued");if(filter==="returned")list=list.filter(x=>x.status==="Returned");if(filter==="overdue")list=list.filter(x=>x.status==="Issued"&&x.dueDate<today());$("issueRows").innerHTML=list.sort((a,b)=>(b.issueDate||"").localeCompare(a.issueDate||"")).map(x=>`<tr><td>${safe(x.studentName)}<br><span class="note">${safe(x.admissionNo)}</span></td><td>${safe(x.bookTitle)}</td><td>${safe(x.issueDate)}</td><td>${safe(x.dueDate)}</td><td>${safe(x.returnDate||"—")}</td><td>${money(x.fine||0)}</td><td class="status ${x.status==="Issued"&&x.dueDate<today()?"late":"ok"}">${x.status==="Issued"&&x.dueDate<today()?"Overdue":safe(x.status)}</td><td>${x.status==="Issued"?`<button class="mini success" data-return="${x.id}">Return</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No issue records found.</td></tr>'}
+$("issueRows").onclick=async e=>{const id=e.target.dataset.return;if(!id)return;const x=issues.find(y=>y.id===id);const returnDate=prompt("Return date (YYYY-MM-DD)",today());if(!returnDate)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(returnDate)||returnDate<x.issueDate)return alert("Enter a valid return date.");const fine=fineFor(x.dueDate,returnDate);if(!confirm(`Confirm return? Fine: ${money(fine)} (₹5 per overdue day)`))return;try{await updateDoc(doc(db,"libraryIssues",id),{status:"Returned",returnDate,fine,returnedAt:new Date().toISOString()});await loadAll()}catch(e){msg(e)}};
+function renderHistory(){const id=$("historyStudent").value,term=$("historySearch").value.toLowerCase();if(!id){$("historyRows").innerHTML="";$("historySummary").textContent="Select a student to view issue and return history.";return}const s=students.find(x=>x.id===id);const list=issues.filter(x=>x.studentId===id);$("historySummary").textContent=`${s?.studentName||""} · ${s?.admissionNo||""} · Total issues: ${list.length} · Currently issued: ${list.filter(x=>x.status==="Issued").length} · Total fine: ${money(list.reduce((a,x)=>a+Number(x.fine||0),0))}`;$("historyRows").innerHTML=list.map(x=>`<tr><td>${safe(x.bookTitle)}</td><td>${safe(x.issueDate)}</td><td>${safe(x.dueDate)}</td><td>${safe(x.returnDate||"—")}</td><td>${money(x.fine||0)}</td><td>${safe(x.status)}</td></tr>`).join("")||'<tr><td colspan="6" class="empty">No history for this student.</td></tr>'}
+function reportRows(){const type=$("reportType").value,from=$("reportFrom").value,to=$("reportTo").value;return issues.filter(x=>(type==="all"||type==="active"&&x.status==="Issued"||type==="returned"&&x.status==="Returned"||type==="overdue"&&x.status==="Issued"&&x.dueDate<today())&&(!from||x.issueDate>=from)&&(!to||x.issueDate<=to)).sort((a,b)=>(b.issueDate||"").localeCompare(a.issueDate||""))}
+function renderReport(){reportCache=reportRows();$("reportSummary").textContent=`Records: ${reportCache.length} · Currently issued: ${reportCache.filter(x=>x.status==="Issued").length} · Returned: ${reportCache.filter(x=>x.status==="Returned").length} · Fine recorded: ${money(reportCache.reduce((a,x)=>a+Number(x.fine||0),0))}`;$("reportRows").innerHTML=reportCache.map(x=>`<tr><td>${safe(x.studentName)}</td><td>${safe(x.admissionNo)}</td><td>${safe(x.bookTitle)}</td><td>${safe(x.issueDate)}</td><td>${safe(x.dueDate)}</td><td>${safe(x.returnDate||"—")}</td><td>${money(x.fine||0)}</td><td>${safe(x.status)}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">No records found.</td></tr>'}
+$("refreshReport").onclick=renderReport;$("printReport").onclick=()=>window.print();
+$("exportCsv").onclick=()=>{renderReport();const rows=[["Student","Admission No","Book","Issue Date","Due Date","Return Date","Fine","Status"],...reportCache.map(x=>[x.studentName,x.admissionNo,x.bookTitle,x.issueDate,x.dueDate,x.returnDate,x.fine,x.status])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="GIMSAT_Library_Report.csv";a.click();URL.revokeObjectURL(a.href)};
+["bookSearch","bookStatusFilter"].forEach(id=>$(id).addEventListener("input",renderBooks));
+["issueSearch","issueFilter"].forEach(id=>$(id).addEventListener("input",renderIssues));
+$("historyStudent").onchange=renderHistory;$("historySearch").oninput=()=>{const term=$("historySearch").value.toLowerCase();const s=students.find(x=>(x.studentName||"").toLowerCase().includes(term)||(x.admissionNo||"").toLowerCase().includes(term));if(s)$("historyStudent").value=s.id;renderHistory()};
+</script>
+</body></html>
