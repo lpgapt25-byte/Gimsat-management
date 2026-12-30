@@ -25,14 +25,12 @@ button{background:#b91c1c;color:white;border:0;border-radius:7px;padding:12px 18
 </style>
 </head>
 <body>
-
 <header>
 <h2>LP GIMSAT COLLEGE</h2>
 <p>Staff Management Portal</p>
 </header>
 
 <div class="container">
-
 <div class="profile">
 <h3>Staff Profile</h3>
 <div id="staffName">Loading...</div>
@@ -51,31 +49,26 @@ button{background:#b91c1c;color:white;border:0;border-radius:7px;padding:12px 18
 
 <script type="module">
 import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-import {
- onAuthStateChanged,
- signOut
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-
-import {
- doc,getDoc
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
 
 const moduleDetails={
  students:{name:"Student Management",url:"students/students.html"},
- fees:{name:"Fee Management",url:"fee-management.html"},
- accounts:{name:"Accounts",url:"accounts.html"},
- attendance:{name:"Attendance",url:"attendance.html"},
- staff:{name:"Staff Management",url:"staff-management.html"},
- exams:{name:"Examinations",url:"examinations.html"},
- timetable:{name:"Timetable",url:"timetable.html"},
+ fees:{name:"Fee Management",url:"fees.html"},
+ accounts:{name:"Accounts & Expenses",url:"accounts-expense-management.html"},
+ attendance:{name:"Student Attendance",url:"attendance.html"},
+ staff:{name:"Staff Management",url:"staff.html"},
+ exams:{name:"Examinations & Marks",url:"examination-marks.html"},
+ timetable:{name:"Timetable",url:"timetable-management.html"},
  hostel:{name:"Hostel Management",url:"hostel-management.html"},
- library:{name:"Library",url:"library.html"},
- inventory:{name:"Inventory",url:"inventory.html"},
- transport:{name:"Transport",url:"transport.html"},
- placement:{name:"Placement",url:"placement.html"},
- certificates:{name:"Certificates",url:"certificates.html"},
- notices:{name:"Notices",url:"notices.html"}
+ library:{name:"Library",url:"library-management.html"},
+ inventory:{name:"Inventory & Assets",url:"inventory-asset-management.html"},
+ transport:{name:"Transport",url:"transport-management.html"},
+ placement:{name:"Placement & Internship",url:"placement-internship-management.html"},
+ certificates:{name:"Certificates",url:"certificate-management.html"},
+ notices:{name:"Notices & Communication",url:"communication-notice-management.html"}
 };
 
 const statusBox=document.getElementById("status");
@@ -88,6 +81,11 @@ onAuthStateChanged(auth,async user=>{
  }
 
  try{
+  if(user.uid===ADMIN_UID){
+   location.replace("./dashboard.html");
+   return;
+  }
+
   const snap=await getDoc(doc(db,"userRoles",user.uid));
 
   if(!snap.exists()){
@@ -98,21 +96,15 @@ onAuthStateChanged(auth,async user=>{
 
   const staff=snap.data();
 
-  if(staff.active!==true ||
-     !Array.isArray(staff.permissions)){
+  if(staff.active!==true || !Array.isArray(staff.permissions)){
    await signOut(auth);
    location.replace("./login.html");
    return;
   }
 
-  document.getElementById("staffName").textContent=
-   staff.name||"Staff";
-
-  document.getElementById("staffRole").textContent=
-   "Role: "+(staff.role||"Staff");
-
-  document.getElementById("staffEmail").textContent=
-   staff.email||user.email||"";
+  document.getElementById("staffName").textContent=staff.name||"Staff";
+  document.getElementById("staffRole").textContent="Role: "+(staff.role||"Staff");
+  document.getElementById("staffEmail").textContent=staff.email||user.email||"";
 
   grid.innerHTML="";
 
@@ -134,13 +126,13 @@ onAuthStateChanged(auth,async user=>{
    grid.appendChild(card);
   });
 
-  statusBox.textContent=
-   grid.children.length
-   ? "Your assigned modules are displayed above."
-   : "No modules have been assigned. Contact Admin.";
+  statusBox.textContent=grid.children.length
+   ?"Your assigned modules are displayed above."
+   :"No modules have been assigned. Contact Admin.";
 
  }catch(error){
-  statusBox.textContent="Unable to verify staff access: "+error.message;
+  console.error(error);
+  statusBox.textContent="Unable to verify staff access.";
  }
 });
 
