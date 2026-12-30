@@ -93,26 +93,28 @@
  </div>
 
  <div class="dashboard-grid">
-  <section class="card blue">
-   <h3>Total Students</h3>
-   <p>Open Student Management</p>
-  </section>
 
-  <section class="card green">
-   <h3>Fee Collection</h3>
-   <p>Open Fee Management</p>
-  </section>
+ <section class="card blue">
+  <h3>Total Students</h3>
+  <h2 id="totalStudents">Loading...</h2>
+ </section>
 
-  <section class="card orange">
-   <h3>Pending Fees</h3>
-   <p>Open Fee Management</p>
-  </section>
+ <section class="card green">
+  <h3>Total Fee Collection</h3>
+  <h2 id="feeCollection">Loading...</h2>
+ </section>
 
-  <section class="card purple">
-   <h3>Hostel Students</h3>
-   <p>Open Hostel Management</p>
-  </section>
- </div>
+ <section class="card orange">
+  <h3>Pending Fees</h3>
+  <h2 id="pendingFees">Loading...</h2>
+ </section>
+
+ <section class="card purple">
+  <h3>Hostel Students</h3>
+  <h2 id="hostelStudents">Loading...</h2>
+ </section>
+
+</div>
 
  <div class="panel">
   <h3>Quick Access</h3>
@@ -165,7 +167,11 @@
 
 <script type="module">
 
-import { auth } from "./firebase.js";
+import { auth, db } from "./firebase.js";
+  import {
+ collection,
+ getDocs
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 import {
  onAuthStateChanged,
@@ -173,6 +179,69 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+  async function loadDashboardStats() {
+ try {
+  const [studentSnap, paymentSnap, structureSnap, hostelSnap] =
+   await Promise.all([
+    getDocs(collection(db,"students")),
+    getDocs(collection(db,"feePayments")),
+    getDocs(collection(db,"feeStructures")),
+    getDocs(collection(db,"hostelAllocations"))
+   ]);
+
+  const students = studentSnap.docs.map(d => ({
+   id:d.id, ...d.data()
+  }));
+
+  const payments = paymentSnap.docs.map(d => d.data());
+  const structures = {};
+
+  structureSnap.forEach(d => {
+   const data = d.data();
+   structures[data.course] = data.items || [];
+  });
+
+  const totalCollection = payments.reduce(
+   (sum,p) => sum + Number(p.amount || 0),0
+  );
+
+  let totalPending = 0;
+
+  students.forEach(student => {
+   const items = structures[student.course] || [];
+
+   const expected = items.reduce((sum,item) =>
+    sum + Number(item.amount || 0) *
+    (item.type === "monthly" ?
+     Number(item.installments || 1) : 1),0
+   );
+
+   const paid = payments
+    .filter(p => p.studentId === student.id)
+    .reduce((sum,p) => sum + Number(p.amount || 0),0);
+
+   totalPending += Math.max(0,expected-paid);
+  });
+
+  const activeHostel = hostelSnap.docs.filter(
+   d => d.data().status === "Active"
+  ).length;
+
+  const money = n => "₹" + Number(n).toLocaleString("en-IN");
+
+  document.getElementById("totalStudents").textContent = students.length;
+  document.getElementById("feeCollection").textContent = money(totalCollection);
+  document.getElementById("pendingFees").textContent = money(totalPending);
+  document.getElementById("hostelStudents").textContent = activeHostel;
+
+ } catch(error) {
+  console.error("Dashboard Statistics Error:",error);
+  document.getElementById("totalStudents").textContent = "Error";
+  document.getElementById("feeCollection").textContent = "Error";
+  document.getElementById("pendingFees").textContent = "Error";
+  document.getElementById("hostelStudents").textContent = "Error";
+ }
+}
 
 const logoutBtn = document.getElementById("logoutBtn");
 
@@ -190,6 +259,7 @@ onAuthStateChanged(auth, async (user) => {
  }
 
  document.body.style.display = "";
+  loadDashboardStats();
 
 });
 
