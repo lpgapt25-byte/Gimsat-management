@@ -1,154 +1,216 @@
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP GIMSAT Admin Dashboard</title>
+<link rel="stylesheet" href="style.css">
 
-    <title>GIMSAT Admin Panel</title>
-
-    <link rel="stylesheet" href="style.css">
+<style>
+.module-menu {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+ gap:12px;
+ margin-top:15px;
+}
+.module-menu a {
+ display:block;
+ padding:16px 10px;
+ background:#eff6ff;
+ color:#1d4ed8;
+ text-decoration:none;
+ border-radius:10px;
+ font-size:14px;
+ font-weight:600;
+ text-align:center;
+ border:1px solid #dbeafe;
+}
+.module-menu a:active {
+ background:#dbeafe;
+}
+.panel {
+ margin:20px 0;
+ padding:18px;
+ background:white;
+ border-radius:12px;
+}
+#logoutBtn {
+ margin:20px;
+ padding:12px 25px;
+ background:#b91c1c;
+ color:white;
+ border:0;
+ border-radius:8px;
+ font-weight:bold;
+}
+</style>
 </head>
 
-<body style="display: none;">
+<body style="display:none">
 
-    <header class="topbar">
-        <div>
-            <h1>LP GIMSAT COLLEGE</h1>
-            <p>College Management System</p>
-        </div>
+<header class="topbar">
+ <div>
+  <h1>LP GIMSAT COLLEGE</h1>
+  <p>College Management System</p>
+ </div>
+ <div class="admin">ADMIN</div>
+</header>
 
-        <div class="admin">ADMIN</div>
-    </header>
+<nav class="sidebar">
+ <h3>MAIN MENU</h3>
 
-    <nav class="sidebar">
-        <h3>MAIN MENU</h3>
+ <a href="dashboard.html">Dashboard</a>
+ <a href="students/students.html">Student Management</a>
+ <a href="fees.html">Fee Management</a>
+ <a href="legacy-fee-history.html">Legacy Fee History</a>
+ <a href="hostel-management.html">Hostel Management</a>
+ <a href="attendance.html">Student Attendance</a>
+ <a href="attendance-report.html">Attendance Reports</a>
+ <a href="staff.html">Staff Management</a>
+ <a href="staff-attendance.html">Staff Attendance</a>
+ <a href="staff-payroll.html">Staff Payroll</a>
+ <a href="student-services.html">Student Services</a>
+ <a href="examination-marks.html">Examinations &amp; Marks</a>
+ <a href="timetable-management.html">Timetable</a>
+ <a href="placement-internship-management.html">Placement &amp; Internship</a>
+ <a href="certificate-management.html">Certificates</a>
+ <a href="library-management.html">Library</a>
+ <a href="inventory-asset-management.html">Inventory &amp; Assets</a>
+ <a href="transport-management.html">Transport</a>
+ <a href="accounts-expense-management.html">Accounts &amp; Expenses</a>
+ <a href="document-file-management.html">Document Management</a>
+ <a href="communication-notice-management.html">Notices &amp; Communication</a>
+ <a href="staff-login-management.html">Staff Login &amp; Access</a>
+ <a href="data-backup-restore.html">Data Backup &amp; Restore</a>
+</nav>
 
-        <a href="dashboard.html" class="active">Dashboard</a>
-        <a href="students/students.html">Students</a>
-        <a href="#">Fee Structure</a>
-        <a href="#">Fee Payments</a>
-        <a href="#">Pending Fees</a>
-        <a href="#">Hostel Management</a>
-        <a href="attendance.html">Attendance</a>
-        <a href="attendance-report.html">Attendance Reports</a>
-        <a href="#">Reports</a>
-        <a href="#">Settings</a>
-        <a href="data-backup-restore.html">Data Backup &amp; Restore</a>
-    </nav>
+<main>
 
-    <main>
+ <div class="welcome">
+  <h2>Admin Dashboard</h2>
+  <p>Welcome to LP GIMSAT Management System</p>
+ </div>
 
-        <div class="welcome">
-            <h2>Admin Dashboard</h2>
-            <p>Welcome to GIMSAT Management System</p>
-        </div>
+ <div class="dashboard-grid">
+  <section class="card blue">
+   <h3>Total Students</h3>
+   <p>Open Student Management</p>
+  </section>
 
-        <div class="dashboard-grid">
+  <section class="card green">
+   <h3>Fee Collection</h3>
+   <p>Open Fee Management</p>
+  </section>
 
-            <section class="card blue">
-                <h3>Total Students</h3>
-                <p>Not connected</p>
-            </section>
+  <section class="card orange">
+   <h3>Pending Fees</h3>
+   <p>Open Fee Management</p>
+  </section>
 
-            <section class="card green">
-                <h3>Fee Collection</h3>
-                <p>Not connected</p>
-            </section>
+  <section class="card purple">
+   <h3>Hostel Students</h3>
+   <p>Open Hostel Management</p>
+  </section>
+ </div>
 
-            <section class="card orange">
-                <h3>Pending Fees</h3>
-                <p>Not connected</p>
-            </section>
+ <div class="panel">
+  <h3>Quick Access</h3>
+  <div class="module-menu">
+   <a href="students/students.html">Add Student</a>
+   <a href="fees.html">Record Payment</a>
+   <a href="fees.html">View Pending Fees</a>
+   <a href="attendance.html">Take Attendance</a>
+   <a href="staff.html">Manage Staff</a>
+   <a href="data-backup-restore.html">Backup &amp; Restore</a>
+  </div>
+ </div>
 
-            <section class="card purple">
-                <h3>Hostel Students</h3>
-                <p>Not connected</p>
-            </section>
+ <div class="panel">
+  <h3>All Administration Modules</h3>
 
-        </div>
+  <div class="module-menu">
+   <a href="students/students.html">Students</a>
+   <a href="fees.html">Fees</a>
+   <a href="legacy-fee-history.html">Legacy Fee History</a>
+   <a href="hostel-management.html">Hostel</a>
+   <a href="attendance.html">Attendance</a>
+   <a href="attendance-report.html">Attendance Reports</a>
+   <a href="staff.html">Staff</a>
+   <a href="staff-attendance.html">Staff Attendance</a>
+   <a href="staff-payroll.html">Payroll</a>
+   <a href="student-services.html">Student Services</a>
+   <a href="examination-marks.html">Examinations</a>
+   <a href="timetable-management.html">Timetable</a>
+   <a href="placement-internship-management.html">Placement</a>
+   <a href="certificate-management.html">Certificates</a>
+   <a href="library-management.html">Library</a>
+   <a href="inventory-asset-management.html">Inventory</a>
+   <a href="transport-management.html">Transport</a>
+   <a href="accounts-expense-management.html">Accounts</a>
+   <a href="document-file-management.html">Documents</a>
+   <a href="communication-notice-management.html">Notices</a>
+   <a href="staff-login-management.html">Staff Access</a>
+   <a href="data-backup-restore.html">Backup &amp; Restore</a>
+  </div>
+ </div>
 
-        <div class="panel">
-            <h3>Quick Access</h3>
+</main>
 
-            <div class="quick-links">
-                <a href="students/students.html">Add Student</a>
-                <a href="#">Record Payment</a>
-                <a href="#">View Pending Fees</a>
-                <a href="attendance.html">Take Attendance</a>
-                <a href="data-backup-restore.html">Data Backup &amp; Restore</a>
-            </div>
-        </div>
+<footer>
+ LP GIMSAT College | Management System
+</footer>
 
-        <div class="panel">
-            <h3>Recent Activities</h3>
-            <p>No activities recorded yet.</p>
-        </div>
+<button id="logoutBtn" type="button">Logout</button>
 
-    </main>
+<script type="module">
 
-    <footer>
-        LP GIMSAT College | Management System
-    </footer>
+import { auth } from "./firebase.js";
 
-    <button id="logoutBtn" type="button">
-        Logout
-    </button>
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
-    <script type="module">
+const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
 
-        import { auth } from "./firebase.js";
+const logoutBtn = document.getElementById("logoutBtn");
 
-        import {
-            onAuthStateChanged,
-            signOut
-        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+onAuthStateChanged(auth, async (user) => {
 
-        const ADMIN_UID = "4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+ if (!user) {
+  window.location.replace("./login.html");
+  return;
+ }
 
-        const logoutBtn = document.getElementById("logoutBtn");
+ if (user.uid !== ADMIN_UID) {
+  await signOut(auth);
+  window.location.replace("./login.html");
+  return;
+ }
 
-        onAuthStateChanged(auth, async (user) => {
+ document.body.style.display = "";
 
-            if (!user) {
-                window.location.replace("./login.html");
-                return;
-            }
+});
 
-            if (user.uid !== ADMIN_UID) {
+logoutBtn.addEventListener("click", async () => {
 
-                await signOut(auth);
+ logoutBtn.disabled = true;
 
-                window.location.replace("./login.html");
-                return;
+ try {
+  await signOut(auth);
+  window.location.replace("./login.html");
 
-            }
+ } catch (error) {
 
-            document.body.style.display = "";
+  alert("Logout Failed: " + error.message);
+  logoutBtn.disabled = false;
 
-        });
+ }
 
-        logoutBtn.addEventListener("click", async () => {
+});
 
-            logoutBtn.disabled = true;
-
-            try {
-
-                await signOut(auth);
-
-                window.location.replace("./login.html");
-
-            } catch (error) {
-
-                alert("Logout Failed: " + error.message);
-
-                logoutBtn.disabled = false;
-
-            }
-
-        });
-
-    </script>
+</script>
 
 </body>
 </html>
