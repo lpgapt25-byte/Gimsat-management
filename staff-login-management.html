@@ -12,7 +12,7 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#202938}
 header{background:#172554;color:white;padding:18px}
 header h2{margin:0;font-size:21px}
 header p{margin:6px 0 0;color:#cbd5e1;font-size:13px}
-.container{max-width:1000px;margin:20px auto;padding:15px}
+.container{max-width:1100px;margin:20px auto;padding:15px}
 .card{background:white;border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 3px 15px #0000000d}
 h3{margin-top:0;color:#172554}
 label{display:block;font-weight:bold;font-size:13px;margin:13px 0 6px}
@@ -26,13 +26,18 @@ button:disabled{opacity:.6;cursor:not-allowed}
 .permissions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
 .permissions label{font-weight:normal;margin:0}
 .permissions input{width:auto;margin-right:7px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:11px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:650px}
+th,td{padding:11px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
 th{background:#eff6ff}
 .table-wrap{overflow-x:auto}
 .small{font-size:12px;color:#64748b;line-height:1.5}
 .active-status{color:#15803d;font-weight:bold}
 .inactive-status{color:#dc2626;font-weight:bold}
+.history-added{color:#15803d;font-weight:bold}
+.history-deactivated{color:#dc2626;font-weight:bold}
+.history-reactivated{color:#2563eb;font-weight:bold}
+.history-deleted{color:#b91c1c;font-weight:bold}
+.section-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 @media(max-width:600px){
 .container{padding:10px}
 .card{padding:15px}
@@ -95,7 +100,6 @@ th{background:#eff6ff}
 </div>
 
 <button id="createBtn">Create Staff Account</button>
-
 <div id="message" class="status"></div>
 
 <p class="small">
@@ -104,26 +108,43 @@ New Staff account സൃഷ്ടിച്ചാൽ Login Email, Temporary Passw
 
 </div>
 
-
 <div class="card">
 
+<div class="section-heading">
 <h3>Registered Staff Accounts</h3>
-
 <button class="secondary" id="refreshBtn">Refresh Staff List</button>
+</div>
 
 <div id="staffList" class="table-wrap" style="margin-top:15px">
 Loading...
 </div>
 
 <p class="small">
-Deactivate ചെയ്താൽ Staff-ന്റെ ERP access തടയും.
-ആവശ്യമെങ്കിൽ Reactivate ചെയ്യാം. Firebase Authentication account delete ചെയ്യില്ല.
+Deactivate ചെയ്താൽ ERP access തടയപ്പെടും. Reactivate ചെയ്താൽ വീണ്ടും സജീവമാക്കാം.
+Delete ചെയ്താൽ Firestore Staff Role record നീക്കം ചെയ്യും. Firebase Authentication account സ്വയം delete ചെയ്യില്ല.
+</p>
+
+</div>
+
+<div class="card">
+
+<div class="section-heading">
+<h3>Staff Activity History</h3>
+<button class="secondary" id="historyRefreshBtn">Refresh History</button>
+</div>
+
+<div id="historyList" class="table-wrap" style="margin-top:15px">
+Loading history...
+</div>
+
+<p class="small">
+Staff account Add, Deactivate, Reactivate, Delete പ്രവർത്തനങ്ങളുടെ രേഖകൾ ഇവിടെ സൂക്ഷിക്കും.
+പഴയതായി log ചെയ്യാത്ത പ്രവർത്തനങ്ങളുടെ History തിരികെ ലഭിക്കില്ല.
 </p>
 
 </div>
 
 </div>
-
 
 <script type="module">
 
@@ -144,22 +165,22 @@ setDoc,
 getDocs,
 updateDoc,
 deleteDoc,
-serverTimestamp
+serverTimestamp,
+writeBatch
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import {auth,db} from "./firebase.js";
 
+import {auth,db} from "./firebase.js";
 
 const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
 
 const message=document.getElementById("message");
 const createBtn=document.getElementById("createBtn");
 const staffList=document.getElementById("staffList");
+const historyList=document.getElementById("historyList");
 
 let adminReady=false;
 
-
 function safe(value){
-
 return String(value??"").replace(
 /[&<>"']/g,
 ch=>({
@@ -170,6 +191,49 @@ ch=>({
 "'":"&#39;"
 }[ch])
 );
+}
+
+function showMessage(text,isError=false){
+message.style.color=isError?"#dc2626":"#15803d";
+message.textContent=text;
+}
+
+function formatDate(value){
+if(!value)return "Not available";
+
+let date;
+
+if(typeof value.toDate==="function"){
+date=value.toDate();
+}else{
+date=new Date(value);
+}
+
+if(isNaN(date.getTime()))return "Not available";
+
+return date.toLocaleString("en-IN",{
+dateStyle:"medium",
+timeStyle:"short"
+});
+}
+
+
+// ACTIVITY LOG
+
+async function addActivity(action,staff){
+
+const logRef=doc(collection(db,"staffActivityLogs"));
+
+await setDoc(logRef,{
+action:action,
+staffUid:staff.uid||"",
+staffName:staff.name||"",
+staffEmail:staff.email||"",
+staffRole:staff.role||"",
+performedBy:ADMIN_UID,
+performedByName:"Admin",
+createdAt:serverTimestamp()
+});
 
 }
 
@@ -179,26 +243,20 @@ ch=>({
 onAuthStateChanged(auth,user=>{
 
 if(!user){
-
-location.href="login.html";
-
+location.replace("login.html");
 return;
-
 }
 
 if(user.uid!==ADMIN_UID){
-
 alert("Access Denied: Admin Only");
-
-location.href="dashboard.html";
-
+location.replace("dashboard.html");
 return;
-
 }
 
 adminReady=true;
 
 loadStaff();
+loadHistory();
 
 });
 
@@ -210,49 +268,34 @@ createBtn.addEventListener("click",async()=>{
 if(!adminReady)return;
 
 const name=document.getElementById("staffName").value.trim();
-
 const email=document.getElementById("staffEmail").value.trim();
-
 const password=document.getElementById("staffPassword").value;
-
 const role=document.getElementById("staffRole").value;
 
 const permissions=[...document.querySelectorAll(
 '.permissions input:checked'
 )].map(item=>item.value);
 
-
 if(!name||!email||!password||!role){
-
-message.textContent="Please fill all required fields.";
-
+showMessage("Please fill all required fields.",true);
 return;
-
 }
 
 if(password.length<6){
-
-message.textContent="Password must contain at least 6 characters.";
-
+showMessage("Password must contain at least 6 characters.",true);
 return;
-
 }
 
 if(permissions.length===0){
-
-message.textContent="Select at least one permission.";
-
+showMessage("Select at least one permission.",true);
 return;
-
 }
 
-
 createBtn.disabled=true;
-
-message.textContent="Creating staff account...";
+showMessage("Creating staff account...");
 
 let secondaryApp;
-
+let staffCreated=false;
 
 try{
 
@@ -269,9 +312,7 @@ secondaryAuth,email,password
 
 const staffUid=credential.user.uid;
 
-
-await setDoc(doc(db,"userRoles",staffUid),{
-
+const staffData={
 uid:staffUid,
 name:name,
 email:email,
@@ -280,12 +321,32 @@ permissions:permissions,
 active:true,
 createdAt:serverTimestamp(),
 createdBy:ADMIN_UID
+};
 
+// Save staff record and activity log together.
+
+const batch=writeBatch(db);
+
+batch.set(doc(db,"userRoles",staffUid),staffData);
+
+const logRef=doc(collection(db,"staffActivityLogs"));
+
+batch.set(logRef,{
+action:"STAFF_ADDED",
+staffUid:staffUid,
+staffName:name,
+staffEmail:email,
+staffRole:role,
+performedBy:ADMIN_UID,
+performedByName:"Admin",
+createdAt:serverTimestamp()
 });
 
+await batch.commit();
 
-message.textContent="Staff account created successfully!";
+staffCreated=true;
 
+showMessage("Staff account created successfully!");
 
 document.getElementById("staffName").value="";
 document.getElementById("staffEmail").value="";
@@ -297,26 +358,27 @@ item.checked=false;
 });
 
 await loadStaff();
-
+await loadHistory();
 
 }catch(error){
 
-message.textContent="Error: "+error.message;
+showMessage(
+staffCreated
+?"Staff account created, but another operation failed: "+error.message
+:"Error: "+error.message,
+true
+);
 
 }finally{
 
 if(secondaryApp){
 
 try{
-
 await signOut(getAuth(secondaryApp));
-
 }catch(e){}
 
 try{
-
 await deleteApp(secondaryApp);
-
 }catch(e){}
 
 }
@@ -341,19 +403,26 @@ try{
 const snapshot=await getDocs(collection(db,"userRoles"));
 
 if(snapshot.empty){
-
 staffList.textContent="No staff accounts found.";
-
 return;
-
 }
 
+const records=snapshot.docs
+.map(item=>({id:item.id,...item.data()}))
+.filter(s=>s.id!==ADMIN_UID);
+
+if(!records.length){
+staffList.textContent="No staff accounts found.";
+return;
+}
+
+records.sort((a,b)=>
+String(a.name||"").localeCompare(String(b.name||""))
+);
+
 let html=`
-
 <table>
-
 <thead>
-
 <tr>
 <th>Name</th>
 <th>Email</th>
@@ -362,133 +431,51 @@ let html=`
 <th>Status</th>
 <th>Action</th>
 </tr>
-
 </thead>
-
 <tbody>
-
 `;
 
-
-snapshot.forEach(item=>{
-
-const s=item.data();
+records.forEach(s=>{
 
 const active=s.active!==false;
 
 html+=`
-
 <tr>
-
 <td>${safe(s.name)}</td>
-
 <td>${safe(s.email)}</td>
-
 <td>${safe(s.role)}</td>
-
 <td>${safe((s.permissions||[]).join(", "))}</td>
-
 <td class="${active?"active-status":"inactive-status"}">
 ${active?"Active":"Inactive"}
 </td>
-
 <td>
 
 <button
 type="button"
 class="${active?"danger":"success"}"
-data-staff-id="${safe(item.id)}"
-data-active="${active?"Deactivate":"Reactivate"}
+data-staff-id="${safe(s.id)}"
+data-active="${active}">
+${active?"Deactivate":"Reactivate"}
 </button>
 
-${!active ? `
+${!active?`
 <button
 type="button"
 class="danger"
-data-delete-staff-id="${safe(item.id)}">
+data-delete-staff-id="${safe(s.id)}">
 Delete
 </button>
-` : ""}
+`:""}
 
 </td>
-
 </tr>
-
 `;
 
 });
 
-
 html+="</tbody></table>";
 
 staffList.innerHTML=html;
-
-
-// DEACTIVATE / REACTIVATE BUTTONS
-
-staffList.querySelectorAll("button[data-staff-id]").forEach(button=>{
-
-button.addEventListener("click",async()=>{
-
-const staffId=button.dataset.staffId;
-
-const currentlyActive=button.dataset.active==="true";
-
-const nextActive=!currentlyActive;
-
-const action=nextActive?"reactivate":"deactivate";
-
-
-if(staffId===ADMIN_UID){
-
-alert("Super Admin account cannot be deactivated here.");
-
-return;
-
-}
-
-
-if(!confirm("Are you sure you want to "+action+" this staff account?")){
-
-return;
-
-}
-
-
-button.disabled=true;
-
-try{
-
-await updateDoc(
-doc(db,"userRoles",staffId),
-{
-active:nextActive,
-statusUpdatedAt:serverTimestamp(),
-statusUpdatedBy:ADMIN_UID
-}
-);
-
-
-message.textContent=nextActive
-?"Staff account reactivated successfully."
-:"Staff account deactivated successfully. ERP access is blocked.";
-
-
-await loadStaff();
-
-
-}catch(error){
-
-button.disabled=false;
-
-message.textContent="Unable to update staff status: "+error.message;
-
-}
-
-});
-
-});
-
 
 }catch(error){
 
@@ -498,48 +485,240 @@ staffList.textContent="Unable to load staff: "+error.message;
 
 }
 
-// DELETE INACTIVE STAFF
 
-staffList.addEventListener("click", async (event) => {
+// DEACTIVATE / REACTIVATE
 
-const button = event.target.closest("[data-delete-staff-id]");
+staffList.addEventListener("click",async(event)=>{
 
-if (!button) return;
+const button=event.target.closest("[data-staff-id]");
 
-const staffId = button.dataset.deleteStaffId;
+if(!button)return;
 
-if (staffId === ADMIN_UID) {
-alert("Admin account cannot be deleted.");
+const staffId=button.dataset.staffId;
+const currentlyActive=button.dataset.active==="true";
+const nextActive=!currentlyActive;
+
+const action=nextActive?"reactivate":"deactivate";
+
+if(staffId===ADMIN_UID){
+alert("Super Admin account cannot be deactivated here.");
 return;
 }
 
-if (!confirm("Are you sure you want to permanently delete this inactive staff record?")) {
+if(!confirm("Are you sure you want to "+action+" this staff account?")){
 return;
 }
 
-button.disabled = true;
+button.disabled=true;
 
-try {
+try{
 
-await deleteDoc(doc(db, "userRoles", staffId));
+const staffDoc=doc(db,"userRoles",staffId);
 
-message.textContent = "Staff record deleted successfully.";
+const batch=writeBatch(db);
+
+batch.update(staffDoc,{
+active:nextActive,
+statusUpdatedAt:serverTimestamp(),
+statusUpdatedBy:ADMIN_UID
+});
+
+const logRef=doc(collection(db,"staffActivityLogs"));
+
+batch.set(logRef,{
+action:nextActive?"STAFF_REACTIVATED":"STAFF_DEACTIVATED",
+staffUid:staffId,
+staffName:button.closest("tr").children[0].textContent,
+staffEmail:button.closest("tr").children[1].textContent,
+staffRole:button.closest("tr").children[2].textContent,
+performedBy:ADMIN_UID,
+performedByName:"Admin",
+createdAt:serverTimestamp()
+});
+
+await batch.commit();
+
+showMessage(
+nextActive
+?"Staff account reactivated successfully."
+:"Staff account deactivated successfully."
+);
 
 await loadStaff();
+await loadHistory();
 
-} catch (error) {
+}catch(error){
 
-button.disabled = false;
-
-message.textContent = "Delete failed: " + error.message;
+button.disabled=false;
+showMessage("Unable to update staff status: "+error.message,true);
 
 }
 
 });
-// REFRESH
+
+
+// DELETE INACTIVE STAFF
+
+staffList.addEventListener("click",async(event)=>{
+
+const button=event.target.closest("[data-delete-staff-id]");
+
+if(!button)return;
+
+const staffId=button.dataset.deleteStaffId;
+
+if(staffId===ADMIN_UID){
+alert("Admin account cannot be deleted.");
+return;
+}
+
+if(!confirm("Permanently delete this inactive staff record?")){
+return;
+}
+
+button.disabled=true;
+
+try{
+
+const row=button.closest("tr");
+
+const staffName=row.children[0].textContent;
+const staffEmail=row.children[1].textContent;
+const staffRole=row.children[2].textContent;
+
+const batch=writeBatch(db);
+
+batch.delete(doc(db,"userRoles",staffId));
+
+const logRef=doc(collection(db,"staffActivityLogs"));
+
+batch.set(logRef,{
+action:"STAFF_DELETED",
+staffUid:staffId,
+staffName:staffName,
+staffEmail:staffEmail,
+staffRole:staffRole,
+performedBy:ADMIN_UID,
+performedByName:"Admin",
+createdAt:serverTimestamp()
+});
+
+await batch.commit();
+
+showMessage("Staff record deleted. Activity history preserved.");
+
+await loadStaff();
+await loadHistory();
+
+}catch(error){
+
+button.disabled=false;
+showMessage("Delete failed: "+error.message,true);
+
+}
+
+});
+
+
+// LOAD ACTIVITY HISTORY
+
+async function loadHistory(){
+
+if(!adminReady)return;
+
+historyList.textContent="Loading activity history...";
+
+try{
+
+const snapshot=await getDocs(collection(db,"staffActivityLogs"));
+
+if(snapshot.empty){
+historyList.textContent="No activity history available yet.";
+return;
+}
+
+const logs=snapshot.docs.map(item=>({
+id:item.id,
+...item.data()
+}));
+
+logs.sort((a,b)=>{
+
+const ta=a.createdAt?.toMillis?.()||0;
+const tb=b.createdAt?.toMillis?.()||0;
+
+return tb-ta;
+
+});
+
+let html=`
+<table>
+<thead>
+<tr>
+<th>Date & Time</th>
+<th>Activity</th>
+<th>Staff Name</th>
+<th>Email</th>
+<th>Role</th>
+<th>Performed By</th>
+</tr>
+</thead>
+<tbody>
+`;
+
+logs.forEach(log=>{
+
+let label=log.action||"UNKNOWN";
+let css="";
+
+if(label==="STAFF_ADDED"){
+label="Staff Added";
+css="history-added";
+}else if(label==="STAFF_DEACTIVATED"){
+label="Staff Deactivated";
+css="history-deactivated";
+}else if(label==="STAFF_REACTIVATED"){
+label="Staff Reactivated";
+css="history-reactivated";
+}else if(label==="STAFF_DELETED"){
+label="Staff Deleted";
+css="history-deleted";
+}
+
+html+=`
+<tr>
+<td>${safe(formatDate(log.createdAt))}</td>
+<td class="${css}">${safe(label)}</td>
+<td>${safe(log.staffName)}</td>
+<td>${safe(log.staffEmail)}</td>
+<td>${safe(log.staffRole)}</td>
+<td>${safe(log.performedByName||log.performedBy)}</td>
+</tr>
+`;
+
+});
+
+html+="</tbody></table>";
+
+historyList.innerHTML=html;
+
+}catch(error){
+
+historyList.textContent="Unable to load history: "+error.message;
+
+}
+
+}
+
+
+// REFRESH BUTTONS
 
 document.getElementById("refreshBtn").addEventListener(
 "click",loadStaff
+);
+
+document.getElementById("historyRefreshBtn").addEventListener(
+"click",loadHistory
 );
 
 </script>
