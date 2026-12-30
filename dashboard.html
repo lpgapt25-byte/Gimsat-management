@@ -431,11 +431,22 @@ width:100%;
 <div class="main">
 
 <header class="topbar">
+
+<div style="display:flex;align-items:center;gap:12px">
+
+<button class="menu-toggle" id="menuToggle" type="button">
+☰
+</button>
+
 <div>
 <h3>Administration Dashboard</h3>
 <p>LP GIMSAT College | Management Portal</p>
 </div>
+
+</div>
+
 <div class="admin-pill">● ADMIN</div>
+
 </header>
 
 <main class="content">
@@ -706,7 +717,31 @@ logoutBtn.disabled=false;
 }
 
 });
+  
+const menuToggle = document.getElementById("menuToggle");
+const sidebar = document.querySelector(".sidebar");
 
+const overlay = document.createElement("div");
+overlay.className = "sidebar-overlay";
+document.body.appendChild(overlay);
+
+function closeMenu(){
+sidebar.classList.remove("open");
+overlay.classList.remove("show");
+menuToggle.textContent = "☰";
+}
+
+menuToggle.addEventListener("click",()=>{
+const isOpen = sidebar.classList.toggle("open");
+overlay.classList.toggle("show",isOpen);
+menuToggle.textContent = isOpen ? "✕" : "☰";
+});
+
+overlay.addEventListener("click",closeMenu);
+
+sidebar.querySelectorAll("a").forEach(link=>{
+link.addEventListener("click",closeMenu);
+});
 </script>
 
 </body>
