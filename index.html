@@ -54,7 +54,18 @@ const $=id=>document.getElementById(id),fmt=n=>'₹'+Number(n||0).toLocaleString
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2800)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function pill(v){let s=String(v||'');let cls=/approved|issued|collected|present|active|paid|published|completed|income/i.test(s)?'green':/pending|processing|late|draft|part paid/i.test(s)?'gold':/absent|rejected|discontinued|vacated|expense/i.test(s)?'red':'';return `<span class="pill ${cls}">${esc(s||'—')}</span>`}
-async function getRows(key){if(cache[key])return cache[key];const snap=await getDocs(collection(db,cfg[key].col));cache[key]=snap.docs.map(d=>({id:d.id,...d.data()}));return cache[key]}
+async function getRows(key){
+ if(cache[key])return cache[key];
+ const snap=await getDocs(collection(db,cfg[key].col));
+ cache[key]=snap.docs.map(d=>{
+  const data=d.data();
+  if(key==='students'){
+   data.name=data.name||data.studentName||'';
+  }
+  return {id:d.id,...data};
+ });
+ return cache[key];
+}
 async function refreshStudents(){students=await getRows('students')}
 async function invalidate(key){delete cache[key];if(key==='students')students=[]}
 function head(title,sub,action=''){return `<div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`}
