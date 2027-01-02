@@ -1,0 +1,1032 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIMSAT Student Management</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.form-group{display:flex;flex-direction:column;gap:7px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:12px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box}
+.form-group textarea{min-height:80px}.full-width{grid-column:1/-1}
+.search-box{width:100%;padding:12px;margin:15px 0;border:1px solid #ccc;border-radius:6px;box-sizing:border-box}
+.table-wrapper{width:100%;overflow-x:auto}.student-table{width:100%;min-width:1000px;border-collapse:collapse}
+.student-table th,.student-table td{padding:12px;border-bottom:1px solid #ddd;text-align:left}
+.student-table th{background:#183b56;color:white}
+.action-btn{border:none;padding:8px 11px;border-radius:5px;color:white;margin:3px;cursor:pointer}
+.edit-btn{background:#1976d2}.view-btn{background:#18864b}.delete-btn{background:#d93025}.print-btn{background:#555}.cancel-btn{background:#777}
+#statusMessage{margin-top:15px;font-weight:bold}
+#studentModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;overflow-y:auto;padding:20px}
+.modal-content{background:white;max-width:650px;margin:30px auto;padding:22px;border-radius:10px}
+.profile-row{padding:10px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}
+.modal-actions{margin-top:20px}button:disabled{opacity:.6;cursor:not-allowed}
+.legacy-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.legacy-card{background:#f1f5f9;border:1px solid #dbe3ec;border-radius:8px;padding:12px}
+.legacy-card strong{display:block;font-size:12px;color:#475569;margin-bottom:6px}
+.legacy-card span{font-size:18px;font-weight:700;color:#183b56}
+.legacy-note{font-size:13px;color:#555;background:#fff8e6;padding:10px;border-radius:6px;margin-top:12px}
+</style>
+</head>
+
+<body style="display:none;">
+
+<header class="topbar">
+<div>
+<h1>LP GIMSAT COLLEGE</h1>
+<p>Student Management System</p>
+</div>
+</header>
+
+<main>
+
+<p><a href="../dashboard.html">← Back to Dashboard</a></p>
+
+<div class="welcome">
+<h2>Student Registration</h2>
+<p>Add and Manage Student Details</p>
+</div>
+
+<section class="panel">
+
+<h2 id="formTitle">Admission Form</h2>
+
+<form id="studentForm">
+
+<div class="form-grid">
+
+<div class="form-group">
+<label for="admissionNo">Admission Number *</label>
+<input type="text" id="admissionNo" placeholder="Enter Admission Number" required>
+</div>
+
+<div class="form-group">
+<label for="studentName">Student Name *</label>
+<input type="text" id="studentName" placeholder="Enter Student Name" required>
+</div>
+
+<div class="form-group">
+<label for="course">Course *</label>
+<select id="course" required>
+<option value="">Select Course</option>
+<option value="AHM">AHM</option>
+<option value="HM">HM</option>
+<option value="BBA Retail">BBA Retail</option>
+<option value="BSc Hospitality and Hotel Management">BSc Hospitality and Hotel Management</option>
+<option value="Logistics and Supply Chain Management">Logistics and Supply Chain Management</option>
+<option value="Hospital Administration">Hospital Administration</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="batch">Batch *</label>
+<input type="text" id="batch" placeholder="Example: May 2026" required>
+</div>
+
+<div class="form-group">
+<label for="phone">Phone Number *</label>
+<input type="tel" id="phone" placeholder="Enter Phone Number" required>
+</div>
+
+<div class="form-group">
+<label for="admissionDate">Admission Date *</label>
+<input type="date" id="admissionDate" required>
+</div>
+
+<div class="form-group">
+<label for="academicYearStartDate">Academic Year Start Date *</label>
+<input type="date" id="academicYearStartDate" required>
+</div>
+
+<div class="form-group full-width">
+<label for="address">Address</label>
+<textarea id="address" placeholder="Enter Address"></textarea>
+</div>
+
+<div class="form-group full-width">
+<button type="submit" id="saveBtn">Save Student</button>
+<button type="button" id="cancelEditBtn" class="action-btn cancel-btn" style="display:none;">Cancel Edit</button>
+</div>
+
+</div>
+</form>
+
+<p id="statusMessage"></p>
+</section>
+
+<section class="panel">
+
+<h2>Student Records</h2>
+
+<input type="text" id="studentSearch" class="search-box" placeholder="Search by Name, Admission Number, Course, Batch or Phone">
+
+<p id="studentCount">Loading Students...</p>
+
+<div class="table-wrapper">
+<table class="student-table">
+<thead>
+<tr>
+<th>Admission No.</th>
+<th>Student Name</th>
+<th>Course</th>
+<th>Batch</th>
+<th>Phone</th>
+<th>Admission Date</th>
+<th>Academic Year Start Date</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="studentTableBody">
+<tr><td colspan="8">Loading...</td></tr>
+</tbody>
+</table>
+</div>
+
+</section>
+</main>
+
+<div id="studentModal">
+<div class="modal-content">
+<h2>Student Profile</h2>
+<div id="profileDetails"></div>
+
+<div class="modal-actions">
+<button type="button" id="modalPrintBtn" class="action-btn print-btn">Print Profile</button>
+<button type="button" id="closeModalBtn" class="action-btn cancel-btn">Close</button>
+</div>
+</div>
+</div>
+
+<script type="module">
+
+import {auth,db} from "../firebase.js";
+
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+collection,
+addDoc,
+getDocs,
+getDoc,
+deleteDoc,
+updateDoc,
+doc,
+query,
+where,
+limit
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+
+const ADMIN_UID="4XwBOnvtU4Smv7zlDtr1VRrCaGV2";
+
+const studentForm=document.getElementById("studentForm");
+const studentTableBody=document.getElementById("studentTableBody");
+const studentSearch=document.getElementById("studentSearch");
+const studentCount=document.getElementById("studentCount");
+const statusMessage=document.getElementById("statusMessage");
+const saveBtn=document.getElementById("saveBtn");
+const formTitle=document.getElementById("formTitle");
+const cancelEditBtn=document.getElementById("cancelEditBtn");
+const studentModal=document.getElementById("studentModal");
+const profileDetails=document.getElementById("profileDetails");
+
+let allStudents=[];
+let currentUser=null;
+let editingStudentId=null;
+let selectedProfile=null;
+let hasStudentAccess=false;
+
+
+function getFormData(){
+
+return {
+admissionNo:document.getElementById("admissionNo").value.trim(),
+studentName:document.getElementById("studentName").value.trim(),
+course:document.getElementById("course").value,
+batch:document.getElementById("batch").value.trim(),
+phone:document.getElementById("phone").value.trim(),
+admissionDate:document.getElementById("admissionDate").value,
+academicYearStartDate:document.getElementById("academicYearStartDate").value,
+address:document.getElementById("address").value.trim()
+};
+
+}
+
+
+async function loadStudents(){
+
+studentTableBody.innerHTML='<tr><td colspan="8">Loading...</td></tr>';
+
+try{
+
+const snapshot=await getDocs(collection(db,"students"));
+
+allStudents=[];
+
+snapshot.forEach(item=>{
+allStudents.push({id:item.id,...item.data()});
+});
+
+filterStudents();
+
+}catch(error){
+
+console.error(error);
+
+studentTableBody.innerHTML='<tr><td colspan="8">Unable to load records.</td></tr>';
+
+studentCount.textContent="Loading failed.";
+
+statusMessage.textContent="Load Error: "+error.message;
+
+}
+
+}
+
+
+function filterStudents(){
+
+    const searchText = studentSearch.value.trim().toLowerCase();
+
+    const filteredStudents = allStudents.filter(student => [
+        student.admissionNo,
+        student.studentName,
+        student.course,
+        student.batch,
+        student.phone
+    ].some(value =>
+        String(value || "").toLowerCase().includes(searchText)
+    ));
+
+    // Batch-wise sorting, then student name A-Z
+    filteredStudents.sort((a, b) => {
+
+        const batchCompare = String(a.batch || "").localeCompare(
+            String(b.batch || ""),
+            "en",
+            { numeric: true, sensitivity: "base" }
+        );
+
+        if(batchCompare !== 0){
+            return batchCompare;
+        }
+
+        return String(a.studentName || "").localeCompare(
+            String(b.studentName || ""),
+            "en",
+            { sensitivity: "base" }
+        );
+
+    });
+
+    displayStudents(filteredStudents);
+
+}
+
+
+function displayStudents(students){
+
+studentTableBody.innerHTML="";
+
+studentCount.textContent="Showing "+students.length+" of "+allStudents.length+" Students";
+
+if(!students.length){
+
+studentTableBody.innerHTML='<tr><td colspan="8">No Student Records Found.</td></tr>';
+
+return;
+
+}
+
+students.forEach(student=>{
+
+const row=document.createElement("tr");
+
+[
+student.admissionNo||"",
+student.studentName||"",
+student.course||"",
+student.batch||"",
+student.phone||"",
+student.admissionDate||"",
+student.academicYearStartDate||"Not Set"
+].forEach(value=>{
+
+const cell=document.createElement("td");
+
+cell.textContent=value;
+
+row.appendChild(cell);
+
+});
+
+
+const actionCell=document.createElement("td");
+
+const makeButton=(text,cls,handler)=>{
+
+const button=document.createElement("button");
+
+button.textContent=text;
+button.className="action-btn "+cls;
+button.type="button";
+
+button.addEventListener("click",handler);
+
+return button;
+
+};
+
+
+actionCell.append(
+makeButton("Edit","edit-btn",()=>editStudent(student)),
+makeButton("View","view-btn",()=>viewStudent(student)),
+makeButton("Print","print-btn",()=>printStudent(student)),
+makeButton("Delete","delete-btn",()=>deleteStudent(student.id,student.studentName))
+);
+
+row.appendChild(actionCell);
+
+studentTableBody.appendChild(row);
+
+});
+
+}
+
+
+function resetStudentForm(){
+
+studentForm.reset();
+
+editingStudentId=null;
+
+formTitle.textContent="Admission Form";
+
+saveBtn.textContent="Save Student";
+
+cancelEditBtn.style.display="none";
+
+statusMessage.textContent="";
+
+}
+
+
+function editStudent(student){
+
+editingStudentId=student.id;
+
+document.getElementById("admissionNo").value=student.admissionNo||"";
+document.getElementById("studentName").value=student.studentName||"";
+document.getElementById("course").value=student.course||"";
+document.getElementById("batch").value=student.batch||"";
+document.getElementById("phone").value=student.phone||"";
+document.getElementById("admissionDate").value=student.admissionDate||"";
+document.getElementById("academicYearStartDate").value=student.academicYearStartDate||"";
+document.getElementById("address").value=student.address||"";
+
+formTitle.textContent="Edit Student Details";
+
+saveBtn.textContent="Update Student";
+
+cancelEditBtn.style.display="inline-block";
+
+statusMessage.textContent="Editing: "+(student.studentName||"");
+
+window.scrollTo({top:0,behavior:"smooth"});
+
+}
+
+
+cancelEditBtn.addEventListener("click",resetStudentForm);
+
+
+studentForm.addEventListener("submit",async event=>{
+
+event.preventDefault();
+
+statusMessage.textContent="";
+
+if(!currentUser || !hasStudentAccess){
+
+statusMessage.textContent="Student Management permission required.";
+
+return;
+
+}
+
+const studentData=getFormData();
+
+if(
+!studentData.admissionNo||
+!studentData.studentName||
+!studentData.course||
+!studentData.batch||
+!studentData.phone||
+!studentData.admissionDate||
+!studentData.academicYearStartDate
+){
+
+statusMessage.textContent="Please fill all required fields.";
+
+return;
+
+}
+
+saveBtn.disabled=true;
+
+cancelEditBtn.disabled=true;
+
+saveBtn.textContent=editingStudentId?"Updating...":"Saving...";
+
+try{
+
+const duplicateQuery=query(
+collection(db,"students"),
+where("admissionNo","==",studentData.admissionNo),
+limit(2)
+);
+
+const duplicateResult=await getDocs(duplicateQuery);
+
+const duplicateExists=duplicateResult.docs.some(item=>item.id!==editingStudentId);
+
+if(duplicateExists){
+
+statusMessage.textContent="Admission Number already exists.";
+
+return;
+
+}
+
+if(editingStudentId){
+
+await updateDoc(
+doc(db,"students",editingStudentId),
+studentData
+);
+
+statusMessage.textContent="Student Updated Successfully!";
+
+}else{
+
+await addDoc(
+collection(db,"students"),
+{
+...studentData,
+createdAt:new Date().toISOString()
+}
+);
+
+statusMessage.textContent="Student Saved Successfully!";
+
+}
+
+resetStudentForm();
+
+await loadStudents();
+
+}catch(error){
+
+console.error(error);
+
+statusMessage.textContent="Operation Failed: "+error.message;
+
+}finally{
+
+saveBtn.disabled=false;
+
+cancelEditBtn.disabled=false;
+
+saveBtn.textContent=editingStudentId?"Update Student":"Save Student";
+
+}
+
+});
+
+
+studentSearch.addEventListener("input",filterStudents);
+
+
+async function deleteStudent(studentId,studentName){
+
+if(!currentUser || !hasStudentAccess){
+
+statusMessage.textContent="Student Management permission required.";
+
+return;
+
+}
+
+if(!confirm("Are you sure you want to delete "+studentName+"?"))return;
+
+try{
+
+await deleteDoc(doc(db,"students",studentId));
+
+statusMessage.textContent="Student Deleted Successfully!";
+
+if(editingStudentId===studentId)resetStudentForm();
+
+await loadStudents();
+
+}catch(error){
+
+console.error(error);
+
+statusMessage.textContent="Delete Failed: "+error.message;
+
+}
+
+}
+
+
+function addProfileField(label,value){
+
+const row=document.createElement("div");
+
+row.className="profile-row";
+
+const strong=document.createElement("strong");
+
+strong.textContent=label+": ";
+
+const span=document.createElement("span");
+
+span.textContent=value||"Not Provided";
+
+row.append(strong,span);
+
+profileDetails.appendChild(row);
+
+}
+
+
+async function viewStudent(student){
+
+selectedProfile=student;
+
+profileDetails.innerHTML='<p>Loading student profile and legacy fee history...</p>';
+
+studentModal.style.display="block";
+
+profileDetails.innerHTML="";
+
+[
+["Admission Number",student.admissionNo],
+["Student Name",student.studentName],
+["Course",student.course],
+["Batch",student.batch],
+["Phone Number",student.phone],
+["Admission Date",student.admissionDate],
+["Academic Year Start Date",student.academicYearStartDate],
+["Address",student.address]
+].forEach(([label,value])=>addProfileField(label,value));
+
+
+const heading=document.createElement("h3");
+
+heading.textContent="Legacy Fee History (Old Register)";
+
+heading.style.marginTop="22px";
+
+profileDetails.appendChild(heading);
+
+
+try{
+
+const legacyQuery=query(
+collection(db,"legacyFeeRecords"),
+where("studentId","==",student.id)
+);
+
+const legacySnapshot=await getDocs(legacyQuery);
+
+const records=legacySnapshot.docs.map(item=>item.data());
+
+const total=records.reduce((sum,r)=>sum+Number(r.totalFee||0),0);
+
+const paid=records.reduce((sum,r)=>sum+Number(r.totalPaid||0),0);
+
+const pending=records.reduce((sum,r)=>sum+Number(r.pending||0),0);
+
+
+const summary=document.createElement("div");
+
+summary.className="legacy-summary";
+
+
+[
+["Legacy Total Fee",total],
+["Legacy Amount Paid",paid],
+["Legacy Pending",pending]
+].forEach(([label,amount])=>{
+
+const card=document.createElement("div");
+
+card.className="legacy-card";
+
+const name=document.createElement("strong");
+
+name.textContent=label;
+
+const value=document.createElement("span");
+
+value.textContent="₹"+Number(amount).toLocaleString("en-IN");
+
+card.append(name,value);
+
+summary.appendChild(card);
+
+});
+
+
+profileDetails.appendChild(summary);
+
+
+if(!records.length){
+
+const empty=document.createElement("p");
+
+empty.textContent="No legacy fee records linked to this student.";
+
+profileDetails.appendChild(empty);
+
+}else{
+
+records.forEach(record=>{
+
+const row=document.createElement("div");
+
+row.className="profile-row";
+
+const source=document.createElement("strong");
+
+source.textContent="Register: "+(record.sourceSheet||record.batch||"Old Register");
+
+const details=document.createElement("div");
+
+details.textContent=
+"Student: "+(record.studentName||student.studentName||"-")+
+" | Total Fee: ₹"+Number(record.totalFee||0).toLocaleString("en-IN")+
+" | Paid: ₹"+Number(record.totalPaid||0).toLocaleString("en-IN")+
+" | Pending: ₹"+Number(record.pending||0).toLocaleString("en-IN");
+
+row.append(source,details);
+
+profileDetails.appendChild(row);
+
+});
+
+}
+
+
+const note=document.createElement("p");
+
+note.className="legacy-note";
+
+note.textContent="Important: These are historical fee register figures. They are shown separately and do not change or add to the current Fee Collection totals.";
+
+profileDetails.appendChild(note);
+
+
+}catch(error){
+
+console.error(error);
+
+const err=document.createElement("p");
+
+err.textContent="Legacy fee history could not be loaded: "+error.message;
+
+profileDetails.appendChild(err);
+
+}
+
+}
+
+
+document.getElementById("closeModalBtn").addEventListener("click",()=>{
+
+studentModal.style.display="none";
+
+});
+
+
+function escapeHTML(value){
+
+return String(value||"").replace(/[&<>"']/g,char=>({
+
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#39;"
+
+}[char]));
+
+}
+
+
+async function printStudent(student){
+
+const printWindow=window.open("","_blank");
+
+if(!printWindow){
+
+alert("Please allow pop-ups to print the profile.");
+
+return;
+
+}
+
+const fields=[
+
+["Admission Number",student.admissionNo],
+["Student Name",student.studentName],
+["Course",student.course],
+["Batch",student.batch],
+["Phone Number",student.phone],
+["Admission Date",student.admissionDate],
+["Academic Year Start Date",student.academicYearStartDate],
+["Address",student.address]
+
+];
+
+
+const rows=fields.map(([label,value])=>
+
+`<tr><th>${escapeHTML(label)}</th><td>${escapeHTML(value||"Not Provided")}</td></tr>`
+
+).join("");
+
+
+let legacyHTML="<p>No legacy fee records linked to this student.</p>";
+
+
+try{
+
+const legacyQuery=query(
+collection(db,"legacyFeeRecords"),
+where("studentId","==",student.id)
+);
+
+const legacySnapshot=await getDocs(legacyQuery);
+
+const records=legacySnapshot.docs.map(item=>item.data());
+
+
+if(records.length){
+
+const total=records.reduce((sum,r)=>sum+Number(r.totalFee||0),0);
+
+const paid=records.reduce((sum,r)=>sum+Number(r.totalPaid||0),0);
+
+const pending=records.reduce((sum,r)=>sum+Number(r.pending||0),0);
+
+const money=value=>"₹"+Number(value||0).toLocaleString("en-IN");
+
+
+const recordRows=records.map(record=>
+
+`<tr>
+<td>${escapeHTML(record.sourceSheet||record.batch||"Old Register")}</td>
+<td>${escapeHTML(record.studentName||student.studentName||"-")}</td>
+<td>${money(record.totalFee)}</td>
+<td>${money(record.totalPaid)}</td>
+<td>${money(record.pending)}</td>
+</tr>`
+
+).join("");
+
+
+legacyHTML=`
+
+<div class="summary">
+
+<div><strong>Legacy Total Fee</strong><br>${money(total)}</div>
+
+<div><strong>Legacy Amount Paid</strong><br>${money(paid)}</div>
+
+<div><strong>Legacy Pending</strong><br>${money(pending)}</div>
+
+</div>
+
+<table>
+
+<thead>
+<tr>
+<th>Register</th>
+<th>Student Name</th>
+<th>Total Fee</th>
+<th>Paid</th>
+<th>Pending</th>
+</tr>
+</thead>
+
+<tbody>${recordRows}</tbody>
+
+</table>
+
+<p class="note">These are historical fee register figures. They are shown separately and do not change or add to current Fee Collection totals.</p>
+
+`;
+
+}
+
+}catch(error){
+
+legacyHTML="<p>Legacy fee history could not be loaded: "+escapeHTML(error.message)+"</p>";
+
+}
+
+
+printWindow.document.write(`
+
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<title>Student Profile</title>
+
+<style>
+
+body{font-family:Arial,sans-serif;padding:30px;color:#222}
+
+h1,h2{text-align:center}
+
+table{width:100%;border-collapse:collapse;margin:18px 0 22px}
+
+th,td{border:1px solid #ccc;padding:10px;text-align:left;vertical-align:top}
+
+th{background:#eee}
+
+.profile-table th{width:35%}
+
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}
+
+.summary div{border:1px solid #ccd5df;background:#f1f5f9;border-radius:6px;padding:12px}
+
+.summary strong{font-size:12px;color:#475569}
+
+.note{background:#fff8e6;padding:12px;margin-top:15px}
+
+.footer{margin-top:35px;text-align:right}
+
+@media print{
+
+body{padding:10px}
+
+.summary{break-inside:avoid}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>LP GIMSAT COLLEGE</h1>
+
+<h2>Student Profile</h2>
+
+<table class="profile-table">${rows}</table>
+
+<h2>Legacy Fee History (Old Register)</h2>
+
+${legacyHTML}
+
+<div class="footer">
+
+<p>Authorized Signature</p>
+
+</div>
+
+<script>
+
+window.onload=function(){
+
+window.print();
+
+};
+
+<\/script>
+
+</body>
+
+</html>
+
+`);
+
+printWindow.document.close();
+
+}
+
+
+document.getElementById("modalPrintBtn").addEventListener("click",()=>{
+
+if(selectedProfile)printStudent(selectedProfile);
+
+});
+
+
+studentModal.addEventListener("click",event=>{
+
+if(event.target===studentModal){
+
+studentModal.style.display="none";
+
+}
+
+});
+
+
+// STAFF AND ADMIN ACCESS CONTROL
+
+onAuthStateChanged(auth,async user=>{
+
+if(!user){
+
+window.location.replace("../login.html");
+
+return;
+
+}
+
+try{
+
+if(user.uid===ADMIN_UID){
+
+hasStudentAccess=true;
+
+}else{
+
+const roleRef=doc(db,"userRoles",user.uid);
+
+const roleSnap=await getDoc(roleRef);
+
+
+if(!roleSnap.exists()){
+
+await signOut(auth);
+
+window.location.replace("../login.html");
+
+return;
+
+}
+
+
+const staff=roleSnap.data();
+
+
+hasStudentAccess=
+
+staff.active===true&&
+
+Array.isArray(staff.permissions)&&
+
+staff.permissions.includes("students");
+
+
+if(!hasStudentAccess){
+
+alert("You do not have Student Management permission.");
+
+window.location.replace("../staff-dashboard.html");
+
+return;
+
+}
+
+}
+
+
+currentUser=user;
+
+document.body.style.display="";
+
+await loadStudents();
+
+
+}catch(error){
+
+console.error(error);
+
+alert("Access verification failed: "+error.message);
+
+await signOut(auth);
+
+window.location.replace("../login.html");
+
+}
+
+});
+
+</script>
+<script src="../gimsat-keyboard-navigation.js"></script>
+</body>
+</html>
